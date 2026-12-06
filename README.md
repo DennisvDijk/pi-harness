@@ -1,120 +1,188 @@
-# Pi trust harness
+# pi-harness
 
-A harness around [Pi](https://github.com/earendil-works/pi) (MIT, by Mario Zechner) that decides when work is done. Gates are scripts. Reviewers run in a clean process. The sandbox is a switch, not a prompt.
+[![ci](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml)
+[MIT](LICENSE)
 
-Pi is pinned at **1.8.0**. The Harness Leaderboard is not why this repo exists. On 6 December 2026 the board (v0.1.16, observed 21:51 UTC) measured Pi **1.2.0** at rank 7, macro resolve 51.1% (95% CI 48.7–53.6), 2.0 points behind the leader, not tied, about $0.79 per solved task. The board only runs open models. Choose Pi because the extension API can block a tool call and refuse to settle, and because the core is small enough to read.
+A harness for the [Pi](https://github.com/earendil-works/pi) coding agent. Pi is pinned at 1.8.0 in `versions.env`.
+
+The harness decides when a change is done. A run cannot settle while the fast gates fail. `merge-ready` is a report with gate output, secret and SAST scans, and reviewer notes. You still merge.
+
+Work and personal do not share a config directory, a keychain item, or a model host.
 
 ## Profiles
 
-Work and personal never share a config directory, a keychain service, or a model host.
+| | Profile | Models | Machine | Default sandbox |
+|---|---|---|---|---|
+| 🏠 | `home` | home inference server (vLLM) and/or `api.anthropic.com`, `api.openai.com` | Personal Mac | `srt` |
+| 🛖 | `shed` | Same as home. No company LiteLLM. | Ubuntu box or home inference server, on your tailnet | container + squid |
+| 💼 | `work` | Company LiteLLM only. home inference server and the public APIs are refused. | Work Mac | `srt` |
 
-| Profile | Where it runs | Models | Sandbox default |
-|---|---|---|---|
-| `home` | Personal Mac, Nix or `install.sh` | home inference server vLLM and/or direct Anthropic/OpenAI. No company LiteLLM. | `srt` (Seatbelt / bubblewrap) |
-| `shed` | Personal Ubuntu box or home inference server, on your tailnet | Same as home. Optional inject gateway. No company LiteLLM. | container + squid |
-| `work` | Work Mac only | Company LiteLLM only. home inference server and direct provider APIs are refused. | `srt`, with a local Colima shed when IT allows a VM |
+`srt` is [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime): Seatbelt on macOS, bubblewrap on Linux. No admin, no Docker.
 
-Work code does not run on the personal shed. The personal shed does not call the company gateway. `pi-harness doctor --security` checks the files you actually installed.
+The work shed, if you turn it on, is Colima on that same Mac. It is not a cloud VM. See [docs/work.md](docs/work.md) and [docs/adr/0006-work-shed-local.md](docs/adr/0006-work-shed-local.md).
 
 ## Quickstart
 
-### Home (Nix)
+Needs Node 22.19 or newer, git, and jq. `install.sh` installs Pi with `npm --ignore-scripts` and checks the integrity pin before it does.
+
+### Home
+
+```bash
+./install.sh --profile home --sandbox srt --prefix ~/.local
+source ~/.pi/profiles/home/env.sh
+# edit ~/.pi/profiles/home/agent/models.json (home inference server host, or a direct API)
+pi-harness doctor
+```
+
+`doctor` on a checkout of this repo, with Pi 1.8.0 on `PATH`:
+
+```
+ok    node 22.23.5 (>= 22.19)
+ok    pi 1.8.0 matches the pin
+ok    shipped home/work/shed model files match their policies
+
+doctor: 0 failed, 0 warning
+```
+
+Nix, from a checkout:
 
 ```bash
 nix run .#pi-harness -- doctor --repo
 ```
 
-The flake exposes `packages.default`, `homeManagerModules.default`, `devShells.default` and `checks.selftest` for `x86_64-linux`, `aarch64-linux`, `aarch64-darwin` and `x86_64-darwin`.
+`programs.pi-harness.enable`, `profile`, and `package` are the home-manager options (`nix/hm-module.nix`). The module sets `PI_PROFILE` and the profile paths. It does not write `models.json`. Run `install.sh` for that.
 
-```nix
-programs.pi-harness.enable = true;
-programs.pi-harness.profile = "home"; # or "work" or "shed"
-```
+`nix flake check` runs the shell selftest with the Pi end-to-end tests skipped. GitHub Actions does not run Nix. There is no `flake.lock` in the repo yet.
 
-### Home or work without Nix
+### Work
 
 ```bash
-# Node >= 22.19, git, jq. No admin, no Docker.
-./install.sh --profile home --sandbox srt --prefix ~/.local     # or --profile work
-source ~/.pi/profiles/home/env.sh                                # or work
-# Edit models.json. Home: home inference server and/or api.anthropic.com / api.openai.com.
-# Work: only https://<company-litellm-host>, keychain service pi-work-litellm.
+./install.sh --profile work --sandbox srt --prefix ~/.local
+source ~/.pi/profiles/work/env.sh
+# edit models.json: one provider, your company LiteLLM host
+# keychain item: pi-work-litellm
 pi-harness doctor --security
 ```
 
-`install.sh` installs Pi with `npm --ignore-scripts` and checks the integrity pin in `versions.env`. Extensions, skills and agents are copied per profile and marked not writable. `settings.json` stays writable because Pi writes it. The real write boundary is the sandbox deny list.
+Corporate TLS inspection: copy `profiles/work/proxy.env.example`. Use `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 
-Work also needs the corporate CA. Copy `profiles/work/proxy.env.example`, set `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`, and do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
-
-### Work shed (this Mac, while you are logged in)
-
-Seatbelt is the default because it needs no admin and no Docker Desktop license. When IT allows a local VM:
+Local VM on the work Mac, only if IT allows Virtualization.framework. This is not Docker Desktop.
 
 ```bash
-brew install colima docker          # not Docker Desktop
+brew install colima docker
 ./install.sh --profile work --sandbox colima --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
-pi-harness shed up                  # Colima VZ + Rosetta
+pi-harness shed up
 ```
 
-Each task gets its own git worktree and its own compose project. The model key is mounted only on the `gateway` service. The agent container has no secret, no SSH agent socket, and no host home. Egress is the squid allowlist, including a deny for IP literals. A LaunchAgent template is in `sandbox/work-shed/`. It runs when you are logged in, not at the FileVault window.
-
-On macOS 26, Apple's `container` tool gives a lightweight VM per container. It needs an administrator to install the signed package, and it has no Compose. Colima is the default shed because this repo's squid profile runs on it unchanged. See [docs/adr/0006-work-shed-local.md](docs/adr/0006-work-shed-local.md).
-
-### Personal shed (Ubuntu or home inference server, Tailscale)
+### Personal shed
 
 ```bash
 ./install.sh --profile shed --sandbox container --prefix ~/.local
 source ~/.pi/profiles/shed/env.sh
 ```
 
-Tailscale SSH, no inbound from the public internet, no subnet router, tag `tag:pi-shed`. herdr (Apache-2.0) is the session server; tmux is the fallback. mosh for the laptop and Moshi on the phone. ntfy only if `NTFY_URL` points at a host you control, and the body is the word "ready". Details: [docs/shed.md](docs/shed.md).
+Tailscale, herdr (or tmux), and mosh are described in [docs/shed.md](docs/shed.md). Do not put work repos on this machine.
 
-## What the harness enforces
+## How it works
 
-The `trust` extension, in `agent/extensions/trust/`:
+```
+pi
+ +-- bash ---------> srt or bwrap or the container
+ +-- vcs_* / mr_open -> host git, gh, or glab (fixed argv)
+ +-- before settle -> quality-gate.sh (state outside the repo)
+ +-- delegate -----> pi --no-extensions -e trust (clean env)
 
-- Blocks destructive bash, secret reads, keychain dumps, and `az account get-access-token`.
-- Runs bash in `srt` or bubblewrap. `git push`, `gh` and `glab` are not bash. They are `vcs_push`, `vcs_fetch`, `vcs_clone` and `mr_open`, with argv built on the host. Push is limited to a branch prefix (`agent/` by default), never force, never a protected branch.
-- Refuses to settle while `core/quality-gate.sh` is red. `.pi/gate-waiver` does nothing until a person confirms it, and `PI_GATE_WAIVER=off` (work, shed, container) ignores the file.
-- Stores gate state outside the repo. A fingerprint planted in `.git/agent-harness` is not read.
-- Writes an attestation and, when `PI_ATTEST_KEY` is an SSH key outside the repo, signs it (`core/attest.sh`, `core/verify-attest.sh`).
-- Starts reviewers with `--no-extensions -e trust`, `--no-skills`, `--no-context-files`, and an environment that drops tokens.
+container:  agent --> gateway (adds the key) --> squid --> model host
+```
 
-`bash test/security.sh` is the list of properties that must fail.
+Gates live in `core/`. `agent_before_settle` runs `core/quality-gate.sh`. Exit 2 sends the failure back to the model and the run continues. After five failures the gate stops blocking and says the work is not done.
+
+`.pi/gate-waiver` does nothing until a person confirms it. Work, the shed, and the container set `PI_GATE_WAIVER=off`, which ignores the file.
+
+Reviewers are separate `pi` processes: `--no-extensions`, only the trust extension, no skills, no `AGENTS.md`, and an environment without tokens or `SSH_AUTH_SOCK`. The adversary runs in a throwaway worktree.
+
+`git push`, `git fetch`, `git clone`, `gh`, and `glab` are rejected in bash. The tools are `vcs_push`, `vcs_fetch`, `vcs_clone`, and `mr_open`. Push is limited to a branch prefix (`agent/` unless you change it), never force, never `main`.
+
+In the container profile the agent has no key file. `container/gateway/inject.py` is the only process that reads the secret. Its allowlist is squid. IP-literal targets are denied before any allow rule.
+
+Sandbox backends are listed in [docs/sandbox.md](docs/sandbox.md).
+
+## Security
+
+Threats, controls, and what is still open are in [docs/threat-model.md](docs/threat-model.md). `pi-harness doctor --security` reruns `test/security.sh`.
+
+Checked in CI:
+
+- destructive bash, secret reads, keychain and `az account get-access-token` blocked
+- unconfirmed waiver ignored; `PI_GATE_WAIVER=off` still fails the gate
+- gate state inside the repo refused
+- home models rejected by the work profile, and the reverse
+- delegate environment drops tokens, the SSH agent, and the attest key
+- attestation verifies, and a tampered file does not
+- bubblewrap can write the repo, cannot use the network (skipped when user namespaces are unavailable)
+
+Not run yet:
+
+- a built container image, or squid actually proxying a request
+- Colima, Apple `container`, Docker Sandboxes, OpenShell
+- a corporate proxy or TLS-inspection CA
+- Tailscale
+- a live model, including `pass^k` (see [evals/README.md](evals/README.md))
+
+Details and the leaderboard correction are in [docs/verification.md](docs/verification.md).
+
+## Configuration
+
+| File | What it is |
+|---|---|
+| `profiles/<name>/profile.json` | Sandbox, waiver, model policy, remotes |
+| `profiles/<name>/models.json` | Providers. `REPLACE-` hosts are yours to fill in |
+| `profiles/<name>/sandbox.json` | Domain allowlist for `srt`. `unsandboxedCommands` is ignored unless `PI_TRUST_UNSANDBOXED_OPT_IN=1` |
+| `profiles/work/proxy.env.example` | Corporate CA and proxy variables |
+| `versions.env` | Pi, pi-lsp, sandbox-runtime, gitleaks pins |
+| `~/.pi/profiles/<name>/env.sh` | Written by `install.sh`. Source it. |
+
+Also: `./install.sh --project DIR` adds `AGENTS.md` and `.pi/gates.sh` to a repo. `./install.sh --workspace DIR` creates the filesystem-first workspace from `workspace-template/`.
+
+`PI_ATTEST_KEY` is an SSH private key outside the repo. `core/attest.sh` signs the gate record. `core/verify-attest.sh` checks it. Work and shed set `PI_ATTEST_REQUIRED=1`.
 
 ## Layout
 
 ```
 agent/          trust extension, skills, reviewer agents
-core/           guard, gates, attestation, vcs policy, audit
+core/           guard, gates, attestation, vcs policy
 profiles/       home, work, shed
-container/      Dockerfile, compose, squid, inject gateway, sbx, OpenShell, gVisor override
-sandbox/        bubblewrap runner, work-shed (Colima) helper
+container/      image, compose, squid, key gateway
+sandbox/        bubblewrap runner, Colima helper
 nix/            package and home-manager module
-evals/          seeded bugs (no model). pass^k is documented, not run in CI
-docs/           threat model, ADRs, the original Dutch design, the research
+evals/          seeded bugs, no model call
+docs/           threat model, ADRs, design, research
 ```
 
-## Develop
+## Testing
 
 ```bash
 npm ci --ignore-scripts
 bash selftest.sh ./core
 bash evals/run.sh
-pi-harness doctor --repo
+bash bin/pi-harness doctor --repo
 ```
 
-GitHub Actions runs the same suite. Container image builds and a live squid process are not in CI. The squid config is checked statically (IP-literal deny before any allow). Bubblewrap is exercised when user namespaces work.
+That is what [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs.
 
 ## Docs
 
 - [Threat model](docs/threat-model.md)
-- [Sandbox matrix](docs/sandbox.md)
-- [Personal shed](docs/shed.md)
+- [Sandbox backends](docs/sandbox.md)
 - [Work profile](docs/work.md)
+- [Personal shed](docs/shed.md)
+- [What was verified](docs/verification.md)
 - [Open decisions](docs/decisions-open.md)
-- [Dutch design](docs/design.md) (historical; the leaderboard paragraph there is superseded by this README)
-- [Research](docs/research.md) and [what was verified](docs/verification.md)
+- [Dutch design](docs/design.md) (the leaderboard paragraph there is out of date; see verification)
+- [Research notes](docs/research.md) (6 December 2026)
+- ADRs: [Pi](docs/adr/0001-why-pi.md), [attestation](docs/adr/0002-attestation.md), [sandboxes](docs/adr/0003-sandbox-backends.md), [personal shed](docs/adr/0004-personal-shed.md), [model split](docs/adr/0005-profile-models.md), [work shed](docs/adr/0006-work-shed-local.md), [typed VCS](docs/adr/0007-typed-vcs.md), [gate state](docs/adr/0008-gate-state.md)
 
-MIT. Pi is MIT. sandbox-runtime is Apache-2.0.
+## License
+
+[MIT](LICENSE). Pi is MIT. `@anthropic-ai/sandbox-runtime` is Apache-2.0.
