@@ -1,0 +1,17 @@
+# Test-only additions to container/compose.yaml: a fake model gateway that is allowlisted
+# (allowed.test) and the same server under a name that is not (blocked.test).
+services:
+  pi:
+    volumes:
+      - ../test/fixtures/models.fake.json:/opt/pi-harness/agent/models.json:ro
+  upstream:
+    image: pi-harness:1.8.0
+    entrypoint: ["python3", "/fixtures/fake_llm.py", "8000"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ../test/fixtures:/fixtures:ro
+    networks:
+      egress:
+        aliases: [allowed.test, blocked.test]

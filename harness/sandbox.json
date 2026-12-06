@@ -1,0 +1,17 @@
+{
+  "allowedDomains": [],
+  "unsandboxedCommands": [],
+  "extraWritablePaths": [
+    "~/.cache",
+    "~/.npm",
+    "~/.local/share/uv",
+    "~/.local/share/pnpm",
+    "~/.cargo/registry",
+    "~/.cargo/git",
+    "~/go/pkg/mod",
+    "~/Library/Caches",
+    "~/.hex",
+    "~/.mix",
+    "~/.semgrep"
+  ]
+}

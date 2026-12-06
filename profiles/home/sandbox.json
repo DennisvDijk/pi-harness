@@ -1,0 +1,5 @@
+{
+  "allowedDomains": ["api.anthropic.com", "api.openai.com", "REPLACE-dgx-spark"],
+  "unsandboxedCommands": [],
+  "extraWritablePaths": ["~/.cache", "~/.npm", "~/.cargo/registry"]
+}

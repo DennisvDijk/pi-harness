@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# pi-harness: profile env, doctor, queue, shed helpers.
+#   pi-harness doctor [--security] [--repo]
+#   pi-harness queue add "task"
+#   pi-harness shed up
+#   pi-harness phase install|run
+#   pi-harness version
+set -eu
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${HARNESS_SHARE:-$(cd "$HERE/.." && pwd)}"
+# shellcheck disable=SC1091
+[ -f "$ROOT/versions.env" ] && . "$ROOT/versions.env"
+
+say() { printf '%s\n' "$*"; }
+die() { say "$*" >&2; exit 1; }
+
+profile_env() {
+  local p="${PI_PROFILE:-home}"
+  local dir="${PI_PROFILE_DIR:-$HOME/.pi/profiles/$p}"
+  [ -f "$dir/env.sh" ] && . "$dir/env.sh"
+  export PI_PROFILE="$p"
+  export PI_PROFILE_FILE="${PI_PROFILE_FILE:-$dir/profile.json}"
+  export PI_CODING_AGENT_DIR="${PI_CODING_AGENT_DIR:-$dir/agent}"
+  export PI_CODING_AGENT_SESSION_DIR="${PI_CODING_AGENT_SESSION_DIR:-$dir/sessions}"
+  export PI_HARNESS_STATE_DIR="${PI_HARNESS_STATE_DIR:-$HOME/.local/state/pi-harness}"
+  export PI_SANDBOX_FILE="${PI_SANDBOX_FILE:-$dir/sandbox.json}"
+}
+
+cmd="${1:-doctor}"
+shift || true
+
+case "$cmd" in
+  version)
+    say "pi-harness profiles against Pi ${PI_VERSION:-unknown}"
+    command -v pi >/dev/null 2>&1 && pi --version || true
+    ;;
+  doctor)
+    security=0
+    repo_only=0
+    for a in "$@"; do
+      case "$a" in
+        --security) security=1 ;;
+        --repo) repo_only=1 ;;
+        *) die "unknown doctor flag: $a" ;;
+      esac
+    done
+    fail=0
+    warn=0
+    note() { say "ok    $1"; }
+    bad() { say "FAIL  $1"; [ -n "${2:-}" ] && say "      $2"; fail=$((fail + 1)); }
+    soft() { say "warn  $1"; warn=$((warn + 1)); }
+
+    node_ok=0
+    if command -v node >/dev/null 2>&1; then
+      ver=$(node -p 'process.versions.node')
+      node -e 'const [M,m]=process.versions.node.split(".").map(Number); process.exit(M>22||(M==22&&m>=19)?0:1)' \
+        && node_ok=1 || true
+      [ "$node_ok" = 1 ] && note "node $ver (>= 22.19)" || bad "node $ver is older than 22.19" "Install Node 22.19 or newer. Pi requires it, and NODE_USE_SYSTEM_CA needs it."
+    else
+      bad "node is not installed" "Install Node 22.19 or newer."
+    fi
+
+    if command -v pi >/dev/null 2>&1; then
+      got=$(pi --version 2>/dev/null | awk '{print $NF}')
+      if [ "$got" = "${PI_VERSION:-1.8.0}" ]; then note "pi $got matches the pin"
+      else bad "pi $got does not match pin ${PI_VERSION}" "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}"; fi
+    else
+      soft "pi is not on PATH" "install.sh --profile <home|work|shed> --prefix ~/.local"
+    fi
+
+    bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/home/profile.json" "$ROOT/profiles/home/models.json" >/dev/null \
+      && bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/work/profile.json" "$ROOT/profiles/work/models.json" >/dev/null \
+      && bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/shed/profile.json" "$ROOT/profiles/shed/models.json" >/dev/null \
+      && note "shipped home/work/shed model files match their policies" \
+      || bad "shipped profile model files violate their policies"
+
+    if [ "$security" = 1 ]; then
+      bash "$ROOT/test/security.sh" >/tmp/pi-harness-doctor-sec.out 2>&1 \
+        && note "security property tests passed" \
+        || bad "security property tests failed" "$(tail -n 20 /tmp/pi-harness-doctor-sec.out)"
+      grep -q 'http_access deny ip_literal' "$ROOT/container/egress/squid.conf" \
+        && note "egress proxy denies IP literals" || bad "squid.conf does not deny IP literals"
+      grep -q -- '--ignore-scripts' "$ROOT/container/Dockerfile" && note "image build uses npm --ignore-scripts" || bad "Dockerfile does not pass --ignore-scripts"
+      if grep -R --include='*.json' -nE '"apiKey"[[:space:]]*:[[:space:]]*"sk-' "$ROOT/profiles" "$ROOT/container" >/tmp/pi-harness-keys.out 2>&1; then
+        bad "literal sk- key in profile or container JSON" "$(cat /tmp/pi-harness-keys.out)"
+      else
+        note "no literal sk- keys in profile or container JSON"
+      fi
+    fi
+
+    if [ "$repo_only" = 0 ]; then
+      profile_env
+      p="${PI_PROFILE:-home}"
+      if [ -f "${PI_PROFILE_FILE:-}" ]; then
+        note "profile file $PI_PROFILE_FILE"
+        if [ -f "${PI_CODING_AGENT_DIR:-}/models.json" ]; then
+          bash "$ROOT/core/profile-policy.sh" models "$PI_PROFILE_FILE" "$PI_CODING_AGENT_DIR/models.json" >/tmp/pi-harness-models.out 2>&1 \
+            && note "installed models.json matches profile $p" \
+            || bad "installed models.json does not match profile $p" "$(cat /tmp/pi-harness-models.out)"
+        else
+          soft "no models.json in $PI_CODING_AGENT_DIR" "copy profiles/$p/models.json and replace the REPLACE hosts"
+        fi
+        waiver=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gateWaiver",""))' "$PI_PROFILE_FILE")
+        case "$p" in
+          work|shed)
+            [ "$waiver" = off ] && note "gate waiver is off for $p" || bad "profile $p must set gateWaiver to off"
+            ;;
+        esac
+      else
+        soft "profile not installed ($p)" "./install.sh --profile $p"
+      fi
+      case "${PI_SANDBOX:-srt}" in
+        srt)
+          command -v srt >/dev/null 2>&1 && note "srt is on PATH" || soft "srt is not installed" "npm i -g --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}. Shell stays blocked until it is."
+          ;;
+        bwrap)
+          command -v bwrap >/dev/null 2>&1 && note "bwrap is on PATH" || bad "PI_SANDBOX=bwrap but bubblewrap is missing"
+          ;;
+        colima|container)
+          command -v docker >/dev/null 2>&1 && note "docker CLI is on PATH" || soft "docker CLI is missing" "For the work shed: brew install colima docker, then pi-harness shed up. Until then the profile uses srt."
+          ;;
+      esac
+      if env | grep -E '^(OPENAI_API_KEY|ANTHROPIC_API_KEY|AZURE_OPENAI_API_KEY|GH_TOKEN|GITHUB_TOKEN)=' >/dev/null 2>&1; then
+        bad "model or git tokens are in the environment" "Remove them from the shell. Use the keychain (personal/work) or the inject gateway (containers). The delegate child drops them, but the Pi process can still read them."
+      else
+        note "no model or git tokens in the environment"
+      fi
+      if [ "${PI_PROFILE:-}" = work ] && env | grep -E 'REPLACE-dgx-spark|api.anthropic.com' >/dev/null 2>&1; then
+        soft "work shell mentions a personal model host" "Work uses only the company LiteLLM gateway."
+      fi
+    fi
+
+    say ""
+    say "doctor: $fail failed, $warn warning"
+    [ "$fail" = 0 ]
+    ;;
+  queue)
+    profile_env
+    q="$PI_HARNESS_STATE_DIR/${PI_PROFILE:-home}/queue"
+    mkdir -p "$q"
+    sub="${1:-list}"
+    shift || true
+    case "$sub" in
+      add)
+        task="${*:-}"
+        [ -n "$task" ] || die "usage: pi-harness queue add \"task\""
+        id=$(date -u +%Y%m%dT%H%M%SZ)
+        printf '%s\n' "{\"id\":\"$id\",\"profile\":\"${PI_PROFILE}\",\"task\":$(printf '%s' "$task" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')}" >"$q/$id.json"
+        say "queued $id"
+        ;;
+      list)
+        ls -1 "$q"/*.json 2>/dev/null || say "(queue empty)"
+        ;;
+      *) die "usage: pi-harness queue add|list" ;;
+    esac
+    ;;
+  phase)
+    which="${1:-run}"
+    case "$which" in
+      install) say "EGRESS_ALLOWLIST=$ROOT/container/egress/allowlist.install.txt" ;;
+      run) say "EGRESS_ALLOWLIST=$ROOT/container/egress/allowlist.txt" ;;
+      *) die "usage: pi-harness phase install|run" ;;
+    esac
+    say "Install-phase registries are opt-in. Switch back to 'run' before an agent does task work."
+    ;;
+  shed)
+    sub="${1:-up}"
+    case "$sub" in
+      up) exec bash "$ROOT/sandbox/work-shed/up.sh" ;;
+      *) die "usage: pi-harness shed up" ;;
+    esac
+    ;;
+  *)
+    die "usage: pi-harness doctor [--security] [--repo] | queue add|list | phase install|run | shed up | version"
+    ;;
+esac

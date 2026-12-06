@@ -1,0 +1,3 @@
+# ADR 0007: Typed VCS tools
+
+`git push`, `git fetch`, `git clone`, `gh` and `glab` do not run from bash. The extension blocks them and offers `vcs_push`, `vcs_fetch`, `vcs_clone` and `mr_open`. Those tools check `core/vcs-policy.sh` and then exec a fixed argv. Push requires a branch prefix (`agent/` unless `PI_VCS_PUSH_PREFIX` is set), refuses force and protected branches, and asks a person unless `PI_TRUST_ALLOW_PUSH=1`. Clone refuses every URL until `PI_VCS_REMOTE_FILE` lists a substring. The regex guard remains for the commands that still run in the sandbox, including the option-injection forms (`--template`, `-c`, `--upload-pack`).

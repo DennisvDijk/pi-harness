@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Task lifecycle: backlog -> active -> completed, persisted as files (working memory).
+#
+#   tools/task new "<title>" [--active]        create (backlog by default); prints the path
+#   tools/task start <id>                      backlog -> active
+#   tools/task checkpoint <id> "<note>"        append a timestamped checkpoint
+#   tools/task done <id> --verification "<evidence>"
+#                                              active -> completed; refuses with open
+#                                              acceptance boxes or without evidence
+#   tools/task list [backlog|active|completed]
+#
+# <id> is the task id (T-YYYYMMDD-n) or a unique part of the file name.
+set -u
+. "$(dirname "$0")/lib.sh"
+cd "$WS_ROOT" || exit 1
+
+usage() { sed -n '2,13p' "$0" >&2; exit 2; }
+find_task() {
+  local hits
+  hits="$(find tasks -type f -name '*.md' ! -name README.md | while IFS= read -r f; do
+    if [ "$(fm_get "$f" id)" = "$1" ]; then echo "$f"; else case "$f" in *"$1"*) echo "$f" ;; esac; fi
+  done | sort -u)"
+  [ -n "$hits" ] || die "no task matches '$1'"
+  [ "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')" = 1 ] || die "ambiguous '$1': $(printf '%s ' $hits)"
+  printf '%s\n' "$hits"
+}
+move_to() { # <file> <status>
+  local dst
+  dst="tasks/$2/$(basename "$1")"
+  [ "$1" = "$dst" ] || mv "$1" "$dst"
+  fm_set "$dst" status "$2"
+  fm_set "$dst" updated "$TODAY"
+  printf '%s\n' "$dst"
+}
+
+CMD="${1:-}"; [ -n "$CMD" ] || usage; shift
+case "$CMD" in
+  new)
+    TITLE="${1:-}"; [ -n "$TITLE" ] || usage
+    STATUS=backlog; [ "${2:-}" = "--active" ] && STATUS=active
+    N=1
+    while find tasks -name "T-$(date +%Y%m%d)-$N-*.md" | grep -q .; do N=$((N + 1)); done
+    ID="T-$(date +%Y%m%d)-$N"
+    FILE="tasks/$STATUS/$ID-$(slugify "$TITLE").md"
+    cat >"$FILE" <<EOF
+---
+id: $ID
+title: $TITLE
+status: $STATUS
+created: $TODAY
+updated: $TODAY
+verification:
+---
+
+## Goal
+<what done looks like, in one paragraph>
+
+## Acceptance
+- [ ] <observable criterion, with how it is checked>
+
+## Plan
+1. <step>
+
+## Checkpoints
+
+## Result
+EOF
+    echo "$FILE" ;;
+  start)
+    F="$(find_task "${1:-}")" || exit 1
+    [ "$(fm_get "$F" status)" = backlog ] || die "$F is not in backlog"
+    move_to "$F" active ;;
+  checkpoint)
+    F="$(find_task "${1:-}")" || exit 1
+    NOTE="${2:-}"; [ -n "$NOTE" ] || die "checkpoint note is empty"
+    [ "$(fm_get "$F" status)" = active ] || die "$F is not active"
+    TMP="$(mktemp "${TMPDIR:-/tmp}/task.XXXXXX")"
+    # Append at the end of the Checkpoints section (oldest first), creating it if missing.
+    awk -v line="- $NOW — $NOTE" '
+      in_cp && /^## / && !added { print line; print ""; added = 1; in_cp = 0 }
+      { print }
+      $0 == "## Checkpoints" { in_cp = 1 }
+      END {
+        if (in_cp && !added) { print line; added = 1 }
+        if (!added) { print ""; print "## Checkpoints"; print ""; print line }
+      }' "$F" >"$TMP" && mv "$TMP" "$F"
+    fm_set "$F" updated "$TODAY"
+    echo "$F" ;;
+  done)
+    F="$(find_task "${1:-}")" || exit 1
+    [ "${2:-}" = "--verification" ] && [ -n "${3:-}" ] || die "done needs --verification \"<command/result or evidence path>\""
+    [ "$(fm_get "$F" status)" = active ] || die "$F is not active"
+    OPEN="$(awk '/^## /{s=($0=="## Acceptance")} s && /^- \[ \]/' "$F")"
+    [ -z "$OPEN" ] || die "open acceptance criteria in $F:
+$OPEN"
+    grep -q '^- \[x\]' "$F" || die "no checked acceptance criterion in $F"
+    fm_set "$F" verification "$(printf '%s' "$3" | tr '\n' ' ')"
+    move_to "$F" completed ;;
+  list)
+    for s in ${1:-backlog active completed}; do
+      find "tasks/$s" -name '*.md' ! -name README.md | LC_ALL=C sort | while IFS= read -r f; do
+        printf '%-10s %-14s %s\n' "$s" "$(fm_get "$f" id)" "$(fm_get "$f" title)"
+      done
+    done ;;
+  *) usage ;;
+esac

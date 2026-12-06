@@ -1,0 +1,8 @@
+# Optional override: docker compose -f container/compose.yaml -f container/compose.gvisor.yaml
+# Requires the runsc runtime installed on the host (`runsc --version`).
+# gVisor is a user-space kernel. It does not replace the squid allowlist.
+services:
+  pi:
+    runtime: runsc
+  gateway:
+    runtime: runsc

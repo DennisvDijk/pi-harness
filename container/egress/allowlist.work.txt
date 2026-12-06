@@ -1,0 +1,5 @@
+# Work runtime egress. Company LiteLLM and company git only.
+# The DGX Spark, api.anthropic.com and api.openai.com are not reachable from work
+# and must not be added here.
+REPLACE-litellm.example.internal
+REPLACE-gitlab.example.internal

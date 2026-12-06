@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Validate the workspace conventions. Run by .pi/gates.sh, so the agent cannot finish a run
+# that leaves memory, tasks or artifacts in a broken state.
+#
+# Checks: frontmatter + provenance on every entry, types match folders, task status matches its
+# folder, completed tasks carry verification, research artifacts list sources, supersede links
+# resolve, INDEX files are current, no secrets anywhere in the workspace's content.
+set -u
+. "$(dirname "$0")/lib.sh"
+cd "$WS_ROOT" || exit 1
+
+ERRORS=0; WARNS=0
+err() { ERRORS=$((ERRORS + 1)); printf 'ERROR %s\n' "$*"; }
+warn() { WARNS=$((WARNS + 1)); printf 'WARN  %s\n' "$*"; }
+is_date() { printf '%s' "$1" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; }
+need() { # <file> <key...>
+  local f="$1" k; shift
+  for k in "$@"; do [ -n "$(fm_get "$f" "$k")" ] || err "$f: missing '$k'"; done
+}
+
+# ---- knowledge (semantic memory)
+for f in $(md_files knowledge); do
+  has_frontmatter "$f" || { err "$f: no frontmatter"; continue; }
+  need "$f" type title updated source status
+  case "$(fm_get "$f" type)" in system|project|standard) ;; *) err "$f: type must be system|project|standard" ;; esac
+  case "$(fm_get "$f" status)" in verified|assumption|superseded) ;; *) err "$f: status must be verified|assumption|superseded" ;; esac
+  u="$(fm_get "$f" updated)"; [ -z "$u" ] || is_date "$u" || err "$f: updated must be YYYY-MM-DD"
+done
+
+# ---- memory (episodic)
+for f in $(md_files memory); do
+  has_frontmatter "$f" || { err "$f: no frontmatter"; continue; }
+  need "$f" type title date source status
+  dir="$(basename "$(dirname "$f")")"
+  t="$(fm_get "$f" type)"
+  [ "${t}s" = "$dir" ] || err "$f: type '$t' does not match folder '$dir'"
+  case "$(fm_get "$f" status)" in verified|assumption|superseded) ;; *) err "$f: status must be verified|assumption|superseded" ;; esac
+  d="$(fm_get "$f" date)"; [ -z "$d" ] || is_date "$d" || err "$f: date must be YYYY-MM-DD"
+  s="$(fm_get "$f" supersedes)"; [ -z "$s" ] || [ -f "$s" ] || err "$f: supersedes '$s' does not exist"
+  [ "$(wc -c <"$f" | tr -d ' ')" -le 16384 ] || warn "$f: larger than 16 KB; split it or move detail to knowledge/"
+done
+
+# ---- tasks (working memory)
+IDS=""
+for st in backlog active completed; do
+  for f in $(md_files "tasks/$st"); do
+    has_frontmatter "$f" || { err "$f: no frontmatter"; continue; }
+    need "$f" id title status created updated
+    [ "$(fm_get "$f" status)" = "$st" ] || err "$f: status '$(fm_get "$f" status)' but file is in tasks/$st (use tools/task)"
+    if [ "$st" = completed ]; then
+      [ -n "$(fm_get "$f" verification)" ] || err "$f: completed without verification"
+      awk '/^## /{s=($0=="## Acceptance")} s && /^- \[ \]/{found=1} END{exit !found}' "$f" && err "$f: completed with open acceptance criteria"
+    fi
+    IDS="$IDS $(fm_get "$f" id)"
+  done
+done
+DUP_IDS="$(printf '%s\n' $IDS | sort | uniq -d)"
+[ -z "$DUP_IDS" ] || err "duplicate task ids: $DUP_IDS"
+
+# ---- artifacts
+for f in $(md_files artifacts/research); do
+  has_frontmatter "$f" || { err "$f: no frontmatter"; continue; }
+  need "$f" title date sources
+done
+for f in $(md_files artifacts/reports); do
+  has_frontmatter "$f" || { warn "$f: no frontmatter (title, date)"; continue; }
+  need "$f" title date
+done
+
+# ---- indexes
+"$WS_ROOT/tools/index" --check >/dev/null || err "INDEX.md is stale: run tools/index"
+
+# ---- secrets (memory must never hold credentials)
+SECRET_HITS=""
+for d in knowledge memory tasks artifacts skills-proposed; do
+  for f in $(find "$d" -type f 2>/dev/null | LC_ALL=C sort); do
+    looks_secret <"$f" && SECRET_HITS="$SECRET_HITS $f"
+  done
+done
+[ -z "$SECRET_HITS" ] || err "possible secrets in:$SECRET_HITS"
+
+echo "workspace lint: $ERRORS error(s), $WARNS warning(s)"
+[ "$ERRORS" = 0 ]

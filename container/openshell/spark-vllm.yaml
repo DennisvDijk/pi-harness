@@ -1,0 +1,17 @@
+# OpenShell provider profile: vLLM on the DGX Spark (NVIDIA's OpenShell + Pi + vLLM playbook pattern).
+# vLLM needs no key. Bind vLLM to the LAN only behind a firewall: it has no authentication.
+id: spark-vllm
+display_name: DGX Spark vLLM
+description: Local OpenAI-compatible inference on the DGX Spark
+category: inference
+inference_capable: true
+credentials: []
+endpoints:
+  - host: REPLACE-dgx-spark              # or host.openshell.internal when vLLM runs on the gateway host
+    port: 8000
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/local/bin/node                  # Pi
+  - /usr/bin/python3*                    # tools/search/fts embeddings

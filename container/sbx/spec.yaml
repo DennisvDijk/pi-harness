@@ -1,0 +1,20 @@
+# Docker Sandboxes agent kit for the Pi harness (sbx). Validate and run:
+#   sbx kit validate container/sbx/
+# Personal kit (Spark + direct provider APIs). Work uses spec.work.yaml.
+#   cd <worktree> && sbx run --clone --kit container/sbx pi-harness
+# The host proxy injects the provider key. The sandbox only sees a placeholder.
+schemaVersion: "1"
+kind: agent
+name: pi-harness
+displayName: Pi (trust harness)
+description: Pi with the trust harness, gates and filesystem-first workspace conventions
+agent:
+  image: pi-harness-sbx:1.8.0
+  aiFilename: AGENTS.md
+  entrypoint:
+    run: ["/opt/pi-harness/entrypoint.sh", "pi", "--approve"]
+network:
+  allowedDomains:
+    - "api.anthropic.com:443"
+    - "api.openai.com:443"
+    - "REPLACE-dgx-spark:8000"

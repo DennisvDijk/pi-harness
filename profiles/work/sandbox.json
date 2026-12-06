@@ -1,0 +1,5 @@
+{
+  "allowedDomains": ["REPLACE-litellm.example.internal"],
+  "unsandboxedCommands": [],
+  "extraWritablePaths": ["~/.cache", "~/.npm"]
+}

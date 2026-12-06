@@ -1,0 +1,5 @@
+{
+  "allowedDomains": [],
+  "unsandboxedCommands": [],
+  "protectedPaths": [".pi/skills/", "tools/", "AGENTS.md", ".pi/gates.sh", ".pi/trust.json"]
+}
