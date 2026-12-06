@@ -1,0 +1,16 @@
+# Work kit: company LiteLLM only. No Spark, no direct Anthropic/OpenAI.
+#   sbx run --clone --kit container/sbx --network-policy ... 
+schemaVersion: "1"
+kind: agent
+name: pi-harness-work
+displayName: Pi (work)
+description: Pi trust harness, company LiteLLM only, one clone per agent
+agent:
+  image: pi-harness-sbx:1.8.0
+  aiFilename: AGENTS.md
+  entrypoint:
+    run: ["/opt/pi-harness/entrypoint.sh", "pi", "--approve"]
+network:
+  allowedDomains:
+    - "REPLACE-litellm.example.internal:443"
+    - "REPLACE-gitlab.example.internal:443"

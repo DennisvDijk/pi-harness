@@ -1,0 +1,11 @@
+{
+  "providers": {
+    "fake": {
+      "name": "Fake gateway (container test)",
+      "baseUrl": "http://gateway:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "injected",
+      "models": [{ "id": "fake-1", "name": "fake", "reasoning": false, "input": ["text"], "contextWindow": 32000, "maxTokens": 1000 }]
+    }
+  }
+}

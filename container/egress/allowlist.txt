@@ -1,0 +1,6 @@
+# Personal runtime egress. One domain per line. A leading dot allows subdomains.
+# Package registries live in allowlist.install.txt and are not on by default.
+# The company LiteLLM host does not belong in this file.
+REPLACE-dgx-spark
+api.anthropic.com
+api.openai.com

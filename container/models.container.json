@@ -1,0 +1,32 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "spark": {
+      "name": "DGX Spark via the inject gateway",
+      "baseUrl": "http://gateway:8080/spark/v1",
+      "api": "openai-completions",
+      "apiKey": "injected",
+      "models": [
+        { "id": "REPLACE-spark-model", "name": "Spark model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
+      ]
+    },
+    "anthropic": {
+      "name": "Anthropic via the inject gateway",
+      "baseUrl": "http://gateway:8080/anthropic",
+      "api": "anthropic-messages",
+      "apiKey": "injected",
+      "models": [
+        { "id": "REPLACE-anthropic-model", "name": "Anthropic", "reasoning": true, "input": ["text", "image"], "contextWindow": 200000, "maxTokens": 32000 }
+      ]
+    },
+    "openai": {
+      "name": "OpenAI via the inject gateway",
+      "baseUrl": "http://gateway:8080/openai/v1",
+      "api": "openai-responses",
+      "apiKey": "injected",
+      "models": [
+        { "id": "REPLACE-openai-model", "name": "OpenAI", "reasoning": true, "input": ["text", "image"], "contextWindow": 400000, "maxTokens": 32000 }
+      ]
+    }
+  }
+}

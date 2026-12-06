@@ -1,0 +1,14 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultThinkingLevel": "high",
+  "defaultProjectTrust": "ask",
+  "defaultTools": [
+    "+grep",
+    "+find",
+    "+ls",
+    "+codemode"
+  ],
+  "packages": [
+    "npm:@narumitw/pi-lsp@0.49.13"
+  ]
+}

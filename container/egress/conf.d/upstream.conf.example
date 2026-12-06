@@ -1,0 +1,3 @@
+# Copy to upstream.conf to send allowed traffic through a corporate proxy instead of directly.
+# cache_peer proxy.corp.example parent 8080 0 no-query default
+# never_direct allow all

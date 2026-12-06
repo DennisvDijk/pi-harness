@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Promote a reviewed skill draft from skills-proposed/<name>/ to .pi/skills/<name>/.
+# Human step: the agent can draft skills, but .pi/skills/ is write-protected for it
+# (sandbox denyWrite + confirmation in the trust extension), so this only works for you.
+#
+#   tools/skill-promote <name>          shows the draft and asks for confirmation
+#   tools/skill-promote <name> --yes
+set -eu
+. "$(dirname "$0")/lib.sh"
+cd "$WS_ROOT"
+
+NAME="${1:-}"; [ -n "$NAME" ] || { sed -n '2,8p' "$0" >&2; exit 2; }
+SRC="skills-proposed/$NAME"; DST=".pi/skills/$NAME"
+[ -f "$SRC/SKILL.md" ] || die "$SRC/SKILL.md not found"
+[ "$(fm_get "$SRC/SKILL.md" name)" = "$NAME" ] || die "SKILL.md name must be '$NAME'"
+[ -n "$(fm_get "$SRC/SKILL.md" description)" ] || die "SKILL.md needs a description"
+printf '%s' "$NAME" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || die "name: lowercase letters, digits, hyphens"
+if find "$SRC" -type f -exec cat {} + | looks_secret; then die "the draft looks like it contains a secret"; fi
+
+echo "== files"; find "$SRC" -type f | LC_ALL=C sort
+SCRIPTS="$(find "$SRC" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.js' -o -name '*.ts' -o -perm -u+x \) | LC_ALL=C sort)"
+if [ -n "$SCRIPTS" ]; then
+  echo "== executable content (read these before promoting)"
+  printf '%s\n' "$SCRIPTS"
+fi
+if [ "${2:-}" != "--yes" ]; then
+  printf 'Promote %s to %s? [y/N] ' "$SRC" "$DST"
+  read -r answer
+  [ "$answer" = y ] || [ "$answer" = Y ] || { echo "aborted"; exit 1; }
+fi
+[ -e "$DST" ] && { mkdir -p .pi/skills-archive; mv "$DST" ".pi/skills-archive/$NAME-$(date +%Y%m%d%H%M%S)"; }
+mv "$SRC" "$DST"
+echo "promoted: $DST (commit it)"
