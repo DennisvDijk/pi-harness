@@ -1,0 +1,4 @@
+# Ports the proxy may tunnel to (CONNECT) on allowlisted hosts. Pi tunnels every request,
+# also plain-HTTP ones, so a vLLM/LiteLLM port without TLS must be listed here.
+443
+8000

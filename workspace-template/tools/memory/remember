@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Record a decision, preference or lesson with provenance. The body is read from stdin.
+#
+#   echo "We pin Pi to N-1 ..." | tools/memory/remember decision "Pin Pi versions" \
+#        --source "conversation 2026-12-06" [--status verified|assumption] [--tags a,b] \
+#        [--supersedes memory/decisions/<file>.md] [--force]
+#
+# Refuses: missing source, secrets in the text, and likely duplicates (same slug, or at least
+# two-thirds of the significant title words in an existing title) unless --force.
+# A superseded entry is kept and marked `status: superseded`, so history stays traceable.
+set -u
+. "$(dirname "$0")/../lib.sh"
+cd "$WS_ROOT" || exit 1
+
+usage() { sed -n '2,10p' "$0" >&2; exit 2; }
+[ $# -ge 2 ] || usage
+TYPE="$1"; TITLE="$2"; shift 2
+case "$TYPE" in decision|preference|lesson) ;; *) die "type must be decision, preference or lesson" ;; esac
+[ -n "$TITLE" ] || die "title is empty"
+
+SOURCE=""; STATUS="verified"; TAGS=""; SUPERSEDES=""; FORCE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --source) SOURCE="${2:-}"; shift ;;
+    --status) STATUS="${2:-}"; shift ;;
+    --tags) TAGS="${2:-}"; shift ;;
+    --supersedes) SUPERSEDES="${2:-}"; shift ;;
+    --force) FORCE=1 ;;
+    *) usage ;;
+  esac
+  shift
+done
+[ -n "$SOURCE" ] || die "--source is required (URL, file path, or 'conversation YYYY-MM-DD')"
+case "$STATUS" in verified|assumption) ;; *) die "--status must be verified or assumption" ;; esac
+[ -z "$SUPERSEDES" ] || [ -f "$SUPERSEDES" ] || die "--supersedes: $SUPERSEDES does not exist"
+
+BODY="$(cat)"
+[ -n "$BODY" ] || die "no body on stdin"
+if printf '%s\n%s\n' "$TITLE" "$BODY" | looks_secret; then
+  die "the text looks like it contains a secret; memory never stores credentials"
+fi
+
+DIR="memory/${TYPE}s"
+SLUG="$(slugify "$TITLE")"
+[ -n "$SLUG" ] || die "title has no usable characters"
+FILE="$DIR/$TODAY-$SLUG.md"
+
+if [ "$FORCE" = 0 ]; then
+  # Duplicate check: same slug on any date, or an existing title containing all title words.
+  DUPES="$(find "$DIR" -name "*-$SLUG.md" 2>/dev/null)"
+  for f in $(md_files memory); do
+    t="$(fm_get "$f" title | tr '[:upper:]' '[:lower:]')"
+    [ "$(fm_get "$f" status)" = superseded ] && continue
+    # Likely duplicate: most significant title words (4+ letters) already appear in its title.
+    shared=0; words=0
+    for w in $(printf '%s' "$TITLE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' ' '); do
+      [ ${#w} -ge 4 ] || continue
+      words=$((words + 1))
+      case "$t" in *"$w"*) shared=$((shared + 1)) ;; esac
+    done
+    match=0
+    if [ "$words" -le 1 ]; then [ "$shared" = 1 ] && match=1
+    elif [ "$shared" -ge 2 ] && [ $((shared * 3)) -ge $((words * 2)) ]; then match=1; fi
+    [ "$match" = 1 ] && [ -n "$t" ] && DUPES="$DUPES
+$f"
+  done
+  DUPES="$(printf '%s\n' "$DUPES" | sed '/^$/d' | sort -u)"
+  if [ -n "$DUPES" ] && [ -z "$SUPERSEDES" ]; then
+    printf 'possible duplicate(s):\n%s\n' "$DUPES" >&2
+    die "update or supersede the existing entry (--supersedes <file>), or pass --force"
+  fi
+fi
+[ -e "$FILE" ] && die "$FILE already exists"
+
+TAGLIST="[]"
+[ -n "$TAGS" ] && TAGLIST="[$(printf '%s' "$TAGS" | sed 's/ *, */, /g')]"
+{
+  printf -- '---\ntype: %s\ntitle: %s\ndate: %s\nsource: %s\nstatus: %s\ntags: %s\n' \
+    "$TYPE" "$TITLE" "$TODAY" "$SOURCE" "$STATUS" "$TAGLIST"
+  [ -n "$SUPERSEDES" ] && printf 'supersedes: %s\n' "$SUPERSEDES"
+  printf -- '---\n\n%s\n' "$BODY"
+} >"$FILE"
+
+if [ -n "$SUPERSEDES" ]; then
+  fm_set "$SUPERSEDES" status superseded
+  fm_set "$SUPERSEDES" superseded_by "$FILE"
+fi
+"$WS_ROOT/tools/index"
+echo "$FILE"

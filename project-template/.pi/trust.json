@@ -1,0 +1,4 @@
+{
+  "allowedDomains": ["REPLACE.gitlab.example.internal"],
+  "unsandboxedCommands": []
+}

@@ -1,0 +1,119 @@
+# Pi in an isolated container, one workspace per container.
+#   WORKSPACE_DIR=~/pi-workspace docker compose -f container/compose.yaml run --rm pi
+#
+# - Instructions, skills, tools and the gate are mounted READ-ONLY on top of the workspace;
+#   knowledge, memory, tasks, artifacts and skills-proposed stay writable.
+# - No Docker socket, no host home, non-root, no capabilities, read-only root filesystem.
+# - The model key is mounted only on `gateway`. Pi has no secret, no SSH agent, no host home.
+# - Egress is enforced: pi sits on an `internal` network with no route out (and, since the fix for
+#   CVE-2024-29018, no external DNS either). The only way out is the egress proxy, which allows
+#   the domains in egress/allowlist.txt. Model calls go to `gateway`, which injects the key.
+name: pi-harness
+services:
+  pi:
+    build:
+      context: ..
+      dockerfile: container/Dockerfile
+    image: pi-harness:1.8.0
+    stdin_open: true
+    tty: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: ${PI_MEMORY:-8g}
+    cpus: ${PI_CPUS:-2}
+    tmpfs:
+      - /tmp:size=1g,mode=1777,exec   # Docker tmpfs is noexec by default; test runners and build tools need exec
+      - /home/agent/.cache:size=2g,uid=10001,gid=10001,exec
+      - /home/agent/.semgrep:size=64m,uid=10001,gid=10001
+    networks: [sandbox]
+    depends_on: [egress, gateway]
+    environment:
+      HTTPS_PROXY: http://egress:3128
+      HTTP_PROXY: http://egress:3128
+      https_proxy: http://egress:3128
+      http_proxy: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,gateway
+      no_proxy: localhost,127.0.0.1,gateway
+      PI_GATE_WAIVER: "off"
+      PI_SANDBOX: container
+      PI_PROFILE: ${PI_PROFILE:-home}
+      # Offline SAST: point this at a mounted org ruleset (p/default needs semgrep.dev egress).
+      SEMGREP_CONFIG: ${SEMGREP_CONFIG:-p/default}
+      # Embeddings go through the inject gateway. The agent container has no key file.
+      SEARCH_EMBED_URL: ${SEARCH_EMBED_URL:-}
+      SEARCH_EMBED_MODEL: ${SEARCH_EMBED_MODEL:-}
+    volumes:
+      - pi-state:/home/agent/.pi
+      - ${WORKSPACE_DIR:?set WORKSPACE_DIR to your workspace repo}:/workspace
+      - ${WORKSPACE_DIR}/AGENTS.md:/workspace/AGENTS.md:ro
+      - ${WORKSPACE_DIR}/.pi/skills:/workspace/.pi/skills:ro
+      - ${WORKSPACE_DIR}/.pi/gates.sh:/workspace/.pi/gates.sh:ro
+      - ${WORKSPACE_DIR}/.pi/trust.json:/workspace/.pi/trust.json:ro
+      - ${WORKSPACE_DIR}/tools:/workspace/tools:ro
+      - ${WORKSPACE_DIR}/.git/hooks:/workspace/.git/hooks:ro
+      # Hooks and config run code on your host at your next commit: never writable for the agent.
+      - ${WORKSPACE_DIR}/.git/config:/workspace/.git/config:ro
+    working_dir: /workspace
+  gateway:
+    image: pi-harness:1.8.0
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    entrypoint: ["python3", "/opt/pi-harness/gateway/inject.py"]
+    environment:
+      GATEWAY_PORT: "8080"
+      UPSTREAM_BASE: ${MODEL_UPSTREAM_BASE:-}
+      KEY_FILE: /run/secrets/provider_key
+      HOME_INFERENCE_UPSTREAM: ${HOME_INFERENCE_UPSTREAM:-}
+      HOME_INFERENCE_KEY_FILE: /run/secrets/provider_key
+      ANTHROPIC_UPSTREAM: ${ANTHROPIC_UPSTREAM:-https://api.anthropic.com}
+      ANTHROPIC_KEY_FILE: /run/secrets/provider_key
+      OPENAI_UPSTREAM: ${OPENAI_UPSTREAM:-https://api.openai.com}
+      OPENAI_KEY_FILE: /run/secrets/provider_key
+      COMPANY_UPSTREAM: ${COMPANY_UPSTREAM:-}
+      COMPANY_KEY_FILE: /run/secrets/provider_key
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      http_proxy: http://egress:3128
+      https_proxy: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1
+    secrets:
+      - provider_key
+    networks: [sandbox]
+    depends_on: [egress]
+    tmpfs:
+      - /tmp:size=32m,uid=10001,gid=10001
+  egress:
+    build:
+      context: egress
+    image: pi-harness-egress:1
+    networks: [sandbox, egress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 256m
+    tmpfs:
+      - /tmp:size=64m,uid=13,gid=13
+      - /var/spool/squid:size=16m,uid=13,gid=13
+      - /var/log/squid:size=16m,uid=13,gid=13
+      - /run:size=8m,uid=13,gid=13
+    volumes:
+      - ${EGRESS_ALLOWLIST:-./egress/allowlist.txt}:/etc/squid/allowlist.txt:ro
+      - ${EGRESS_PORTS:-./egress/ports.txt}:/etc/squid/ports.txt:ro
+      - ${EGRESS_CONF_DIR:-./egress/conf.d}:/etc/squid/conf.d:ro
+networks:
+  sandbox:
+    internal: true
+  egress: {}
+volumes:
+  pi-state: {}
+secrets:
+  provider_key:
+    file: ${PROVIDER_KEY_FILE:-${LITELLM_KEY_FILE:-./provider_key}}

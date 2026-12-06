@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Search the workspace's memory without loading whole directories into context.
+#
+#   tools/search/kb <pattern>                       knowledge + memory
+#   tools/search/kb --in tasks <pattern>            knowledge | memory | tasks | artifacts | all
+#   tools/search/kb --type decision <pattern>       filter on frontmatter type
+#   tools/search/kb --status verified <pattern>     filter on frontmatter status
+#   tools/search/kb --files <pattern>               only file names (cheapest)
+#
+# Superseded entries are skipped unless --all-status. Output is capped at 60 lines.
+set -u
+. "$(dirname "$0")/../lib.sh"
+cd "$WS_ROOT" || exit 1
+
+IN="knowledge memory"; TYPE=""; STATUS=""; FILES=0; ALLSTATUS=0
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --in) case "${2:-}" in all) IN="knowledge memory tasks artifacts" ;; knowledge|memory|tasks|artifacts) IN="$2" ;; *) die "--in: knowledge|memory|tasks|artifacts|all" ;; esac; shift ;;
+    --type) TYPE="${2:-}"; shift ;;
+    --status) STATUS="${2:-}"; shift ;;
+    --files) FILES=1 ;;
+    --all-status) ALLSTATUS=1 ;;
+    *) break ;;
+  esac
+  shift
+done
+PATTERN="${1:-}"; [ -n "$PATTERN" ] || { sed -n '2,10p' "$0" >&2; exit 2; }
+
+candidates() {
+  local d f
+  for d in $IN; do
+    md_files "$d" | while IFS= read -r f; do
+      [ -n "$TYPE" ] && [ "$(fm_get "$f" type)" != "$TYPE" ] && continue
+      [ -n "$STATUS" ] && [ "$(fm_get "$f" status)" != "$STATUS" ] && continue
+      [ "$ALLSTATUS" = 0 ] && [ "$(fm_get "$f" status)" = superseded ] && continue
+      printf '%s\n' "$f"
+    done
+  done
+}
+
+FILES_LIST="$(candidates)"
+[ -n "$FILES_LIST" ] || { echo "(no files in scope)"; exit 1; }
+if command -v rg >/dev/null 2>&1; then
+  if [ "$FILES" = 1 ]; then printf '%s\n' "$FILES_LIST" | tr '\n' '\0' | xargs -0 rg -i -l -- "$PATTERN"
+  else printf '%s\n' "$FILES_LIST" | tr '\n' '\0' | xargs -0 rg -i -n --no-heading --max-columns 200 -- "$PATTERN"; fi
+else
+  if [ "$FILES" = 1 ]; then printf '%s\n' "$FILES_LIST" | tr '\n' '\0' | xargs -0 grep -i -l -- "$PATTERN"
+  else printf '%s\n' "$FILES_LIST" | tr '\n' '\0' | xargs -0 grep -i -n -- "$PATTERN" | cut -c1-240; fi
+fi | head -n 60

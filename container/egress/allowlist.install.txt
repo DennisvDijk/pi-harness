@@ -1,0 +1,12 @@
+# Opt-in install phase only (`pi-harness phase install`). Not the runtime default.
+# Do not leave this list mounted while an agent is doing task work.
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org
+proxy.golang.org
+sum.golang.org
+crates.io
+static.crates.io
+index.crates.io
+github.com
+gitlab.com

@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.pi/index/
+dist/
+.env
+provider_key
+litellm_key
+**/corp-ca.pem
