@@ -1,0 +1,14 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "company-litellm": {
+      "name": "Company LiteLLM",
+      "baseUrl": "https://REPLACE-litellm.example.internal",
+      "api": "openai-completions",
+      "apiKey": "!security find-generic-password -s pi-work-litellm -w",
+      "models": [
+        { "id": "REPLACE-company-deployment", "name": "Company model", "reasoning": true, "input": ["text"], "contextWindow": 128000, "maxTokens": 16384 }
+      ]
+    }
+  }
+}

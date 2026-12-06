@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: system packages
+        run: sudo apt-get update && sudo apt-get install -y jq python3-pytest shellcheck bubblewrap
+      - name: install pinned Pi without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: selftest
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          export PI_PKG_DIR="$PWD/node_modules/@earendil-works/pi-coding-agent"
+          bash selftest.sh ./core
+      - name: evals
+        run: bash evals/run.sh
+      - name: doctor
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          bash bin/pi-harness doctor --repo
+      - name: shellcheck
+        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh evals/run.sh

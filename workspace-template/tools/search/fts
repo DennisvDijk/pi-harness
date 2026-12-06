@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Ranked search over the workspace (phase 2: SQLite FTS5 + metadata; phase 3: hybrid with embeddings).
+
+  tools/search/fts <words...>                     ranked full-text search (knowledge + memory)
+  tools/search/fts --in all <words...>            knowledge | memory | tasks | artifacts | all
+  tools/search/fts --type decision --status verified <words...>
+  tools/search/fts --hybrid <words...>            full-text + embeddings, fused (needs SEARCH_EMBED_URL)
+  tools/search/fts --raw '<fts5 query>'           FTS5 syntax: "exact phrase", NEAR(a b), a AND b
+  tools/search/fts --limit 5 <words...>           default 10 results
+  tools/search/fts embed                          compute missing embeddings (needs SEARCH_EMBED_URL)
+  tools/search/fts status                         index size, freshness, embedding coverage
+
+The index (.pi/index/search.sqlite) is derived from the Markdown files and updated before every
+query, so it is never stale; delete it any time. The files stay the source of truth.
+Superseded entries are skipped unless --all-status.
+
+Embeddings (phase 3), configured by the human through the environment, not by the agent:
+  SEARCH_EMBED_URL        OpenAI-compatible base URL, e.g. https://litellm.example/v1 or http://home-inference:8000/v1
+  SEARCH_EMBED_MODEL      embedding model name at that endpoint
+  SEARCH_EMBED_KEY_FILE   optional file holding the API key (e.g. /run/secrets/litellm_key)
+  SEARCH_MIN_SIMILARITY   cosine threshold for a vector hit (default 0.2)
+Embedding sends workspace text to that endpoint: use your own gateway or a local model only.
+"""
+import hashlib, json, math, os, re, sqlite3, struct, sys, time, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+DB = ROOT / ".pi" / "index" / "search.sqlite"
+SCOPES = ("knowledge", "memory", "tasks", "artifacts")
+SKIP_NAMES = {"INDEX.md", "README.md"}
+CHUNK_CHARS = 1200
+MAX_OUT = 60
+MIN_SIM = float(os.environ.get("SEARCH_MIN_SIMILARITY", "0.2"))   # below this a vector hit is noise
+STOP = set("""a an and are as at be by do does for from how in is it of on or that the this to was we what
+when where which who why with de het een en of in is op te van voor met dat die wat hoe wie waar wij we
+niet ook maar dan""".split())
+
+def die(msg, code=1):
+    print(f"error: {msg}", file=sys.stderr); sys.exit(code)
+
+# ------------------------------------------------------------------ files and frontmatter
+def frontmatter(text):
+    if not text.startswith("---\n"): return {}, text
+    end = text.find("\n---", 4)
+    if end < 0: return {}, text
+    meta = {}
+    for line in text[4:end].splitlines():
+        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if m: meta[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+    body = text[end + 4:].lstrip("\n")
+    return meta, body
+
+def workspace_files():
+    for scope in SCOPES:
+        base = ROOT / scope
+        if not base.is_dir(): continue
+        for p in sorted(base.rglob("*.md")):
+            if p.name in SKIP_NAMES or not p.is_file(): continue
+            yield scope, p
+
+def chunks(title, body):
+    parts, cur = [], ""
+    for block in re.split(r"\n(?=#{1,3} )", body):
+        if len(cur) + len(block) > CHUNK_CHARS and cur:
+            parts.append(cur); cur = ""
+        while len(block) > CHUNK_CHARS:
+            parts.append(block[:CHUNK_CHARS]); block = block[CHUNK_CHARS:]
+        cur = f"{cur}\n{block}" if cur else block
+    if cur.strip(): parts.append(cur)
+    return [f"{title}\n{c.strip()}" for c in parts] or [title]
+
+# ------------------------------------------------------------------ index
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY, scope TEXT, type TEXT, status TEXT, title TEXT,
+  date TEXT, tags TEXT, mtime REAL, size INTEGER, sha TEXT);
+CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(path UNINDEXED, title, tags, body,
+  tokenize='porter unicode61 remove_diacritics 2');
+CREATE TABLE IF NOT EXISTS chunks(id INTEGER PRIMARY KEY, path TEXT, n INTEGER, sha TEXT, text TEXT);
+CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
+CREATE TABLE IF NOT EXISTS vectors(chunk_sha TEXT, model TEXT, dim INTEGER, v BLOB, PRIMARY KEY(chunk_sha, model));
+"""
+
+SCHEMA_VERSION = 2
+
+def connect():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    gi = DB.parent / ".gitignore"
+    if not gi.exists(): gi.write_text("*\n")          # derived data: never committed
+    con = sqlite3.connect(DB)
+    if con.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+        con.close(); DB.unlink(missing_ok=True); con = sqlite3.connect(DB)   # derived: rebuild
+        con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    con.executescript(SCHEMA)
+    return con
+
+def update(con):
+    """Incremental: re-index changed files, drop deleted ones. Returns (changed, removed)."""
+    seen, changed = set(), 0
+    known = {r[0]: (r[1], r[2]) for r in con.execute("SELECT path, mtime, size FROM docs")}
+    for scope, p in workspace_files():
+        rel = p.relative_to(ROOT).as_posix(); seen.add(rel)
+        st = p.stat()
+        if known.get(rel) == (st.st_mtime, st.st_size): continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        sha = hashlib.sha256(text.encode()).hexdigest()
+        meta, body = frontmatter(text)
+        title = meta.get("title") or p.stem.replace("-", " ")
+        tags = meta.get("tags", "").strip("[]").replace(",", " ")
+        con.execute("DELETE FROM fts WHERE path=?", (rel,))
+        con.execute("DELETE FROM chunks WHERE path=?", (rel,))
+        con.execute("INSERT OR REPLACE INTO docs VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (rel, scope, meta.get("type", ""), meta.get("status", ""), title,
+                     meta.get("date") or meta.get("updated", ""), tags, st.st_mtime, st.st_size, sha))
+        con.execute("INSERT INTO fts(path,title,tags,body) VALUES(?,?,?,?)", (rel, title, tags, body))
+        for i, c in enumerate(chunks(title, body)):
+            con.execute("INSERT INTO chunks(path,n,sha,text) VALUES(?,?,?,?)",
+                        (rel, i, hashlib.sha256(c.encode()).hexdigest(), c))
+        changed += 1
+    gone = [p for p in known if p not in seen]
+    for rel in gone:
+        for t in ("docs", "fts", "chunks"): con.execute(f"DELETE FROM {t} WHERE path=?", (rel,))
+    con.execute("DELETE FROM vectors WHERE chunk_sha NOT IN (SELECT sha FROM chunks)")
+    con.commit()
+    return changed, len(gone)
+
+# ------------------------------------------------------------------ embeddings
+def embed_config():
+    url = os.environ.get("SEARCH_EMBED_URL", "")
+    model = os.environ.get("SEARCH_EMBED_MODEL", "")
+    if not url: return None
+    if url.startswith("hash://"): return ("hash", url, model or "hash-256")
+    url = url.rstrip("/")
+    if not model: die("SEARCH_EMBED_MODEL is not set")
+    return ("http", url, model)
+
+def hash_embed(text, dim=256):
+    """Test-only embedder: feature hashing of word bigrams/unigrams. Deterministic, offline."""
+    v = [0.0] * dim
+    words = re.findall(r"\w+", text.lower())
+    for w in words + [a + "_" + b for a, b in zip(words, words[1:])]:
+        h = int(hashlib.md5(w.encode()).hexdigest(), 16)
+        v[h % dim] += 1.0 if (h >> 8) & 1 else -1.0
+    return v
+
+def embed_texts(cfg, texts):
+    kind, url, model = cfg
+    if kind == "hash": return [hash_embed(t) for t in texts]
+    headers = {"content-type": "application/json"}
+    kf = os.environ.get("SEARCH_EMBED_KEY_FILE")
+    if kf: headers["authorization"] = "Bearer " + Path(kf).read_text().strip()
+    req = urllib.request.Request(f"{url}/embeddings", method="POST", headers=headers,
+                                 data=json.dumps({"model": model, "input": texts}).encode())
+    with urllib.request.urlopen(req, timeout=120) as r:      # honours HTTPS_PROXY (egress proxy)
+        data = json.load(r)["data"]
+    return [d["embedding"] for d in sorted(data, key=lambda d: d["index"])]
+
+def pack(v):
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return struct.pack(f"{len(v)}f", *(x / n for x in v))
+
+def unpack(b):
+    return struct.unpack(f"{len(b) // 4}f", b)
+
+def embed_missing(con, cfg, batch=32, quiet=False):
+    model = cfg[2]
+    todo = con.execute("""SELECT DISTINCT c.sha, c.text FROM chunks c
+        LEFT JOIN vectors v ON v.chunk_sha=c.sha AND v.model=? WHERE v.chunk_sha IS NULL""", (model,)).fetchall()
+    for i in range(0, len(todo), batch):
+        part = todo[i:i + batch]
+        vecs = embed_texts(cfg, [t for _, t in part])
+        con.executemany("INSERT OR REPLACE INTO vectors VALUES(?,?,?,?)",
+                        [(s, model, len(v), pack(v)) for (s, _), v in zip(part, vecs)])
+        con.commit()
+    if not quiet: print(f"embedded {len(todo)} chunk(s) with {model}")
+    return len(todo)
+
+# ------------------------------------------------------------------ query
+def fts_query(words, raw):
+    if raw: return " ".join(words)
+    toks = [t for t in re.findall(r"\w+", " ".join(words).lower()) if len(t) > 1 and t not in STOP]
+    if not toks: die("no search terms (only stop words)")
+    return " OR ".join(f'"{t}"*' if len(t) >= 4 else f'"{t}"' for t in toks)
+
+def scope_filter(args):
+    where, params = [], []
+    scopes = SCOPES if args["in"] == "all" else (args["in"],) if args["in"] else ("knowledge", "memory")
+    where.append(f"d.scope IN ({','.join('?' * len(scopes))})"); params += scopes
+    if args["type"]: where.append("d.type=?"); params.append(args["type"])
+    if args["status"]: where.append("d.status=?"); params.append(args["status"])
+    if not args["all_status"]: where.append("d.status != 'superseded'")
+    return " AND ".join(where), params
+
+def search(con, args):
+    where, params = scope_filter(args)
+    q = fts_query(args["words"], args["raw"])
+    try:
+        fts = con.execute(f"""SELECT d.path, d.title, d.status, d.type,
+                 snippet(fts, 3, '[', ']', ' … ', 14), bm25(fts, 0.0, 6.0, 3.0, 1.0)
+            FROM fts JOIN docs d ON d.path = fts.path
+            WHERE fts MATCH ? AND {where} ORDER BY 6 LIMIT 50""", [q] + params).fetchall()
+    except sqlite3.OperationalError as e:
+        die(f"invalid query ({e}); without --raw, plain words are enough")
+    ranked = {r[0]: {"row": r, "fts": i} for i, r in enumerate(fts)}
+    mode = "fts"
+    if args["hybrid"]:
+        cfg = embed_config()
+        if not cfg:
+            print("note: SEARCH_EMBED_URL not set, hybrid unavailable; full-text results only", file=sys.stderr)
+        else:
+            embed_missing(con, cfg, quiet=True)
+            qv = unpack(pack(embed_texts(cfg, [" ".join(args["words"])])[0]))
+            allowed = {r[0]: r for r in con.execute(
+                f"SELECT d.path, d.title, d.status, d.type, '', 0 FROM docs d WHERE {where}", params)}
+            best = {}
+            for path, n, v in con.execute("""SELECT c.path, c.n, v.v FROM chunks c JOIN vectors v
+                    ON v.chunk_sha=c.sha AND v.model=?""", (cfg[2],)):
+                if path not in allowed: continue
+                s = sum(a * b for a, b in zip(qv, unpack(v)))
+                if s > best.get(path, (-2, 0))[0]: best[path] = (s, n)
+            vec = sorted(((p, sn) for p, sn in best.items() if sn[0] >= MIN_SIM), key=lambda kv: -kv[1][0])[:50]
+            for i, (path, (s, n)) in enumerate(vec):
+                e = ranked.setdefault(path, {"row": allowed[path]})
+                e["vec"], e["chunk"], e["sim"] = i, n, s
+            mode = "hybrid"
+    # Reciprocal rank fusion (k=60): robust without score calibration between BM25 and cosine.
+    def score(e): return sum(1.0 / (60 + e[k]) for k in ("fts", "vec") if k in e)
+    out = sorted(ranked.values(), key=score, reverse=True)[: args["limit"]]
+    if not out: print("(no matches)"); return 1
+    lines = [f"# {len(out)} result(s), {mode}, query: {' '.join(args['words'])}"]
+    for i, e in enumerate(out, 1):
+        path, title, status, typ, snip, _ = e["row"]
+        via = "+".join(k for k in ("fts", "vec") if k in e)
+        lines.append(f"{i}. {path}  [{typ or '-'}|{status or '-'}|{via}]  {title}")
+        if snip: lines.append("   " + re.sub(r"\s+", " ", snip)[:200])
+        elif "chunk" in e:
+            t = con.execute("SELECT text FROM chunks WHERE path=? AND n=?", (path, e["chunk"])).fetchone()
+            if t: lines.append("   " + re.sub(r"\s+", " ", t[0])[:200] + f"  (similarity {e['sim']:.2f})")
+    print("\n".join(lines[:MAX_OUT]))
+    return 0
+
+def status(con):
+    docs = con.execute("SELECT scope, count(*) FROM docs GROUP BY scope").fetchall()
+    nchunks = con.execute("SELECT count(*) FROM chunks").fetchone()[0]
+    cfg = embed_config()
+    print(f"index: {DB.relative_to(ROOT)} ({DB.stat().st_size // 1024} KiB)")
+    print("documents: " + (", ".join(f"{s} {n}" for s, n in docs) or "none"))
+    print(f"chunks: {nchunks}")
+    if cfg:
+        have = con.execute("SELECT count(DISTINCT c.sha) FROM chunks c JOIN vectors v ON v.chunk_sha=c.sha AND v.model=?",
+                           (cfg[2],)).fetchone()[0]
+        print(f"embeddings ({cfg[2]}): {have}/{con.execute('SELECT count(DISTINCT sha) FROM chunks').fetchone()[0]} chunks")
+    else:
+        print("embeddings: not configured (SEARCH_EMBED_URL)")
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"): print(__doc__.strip()); return 0 if argv else 2
+    if argv[0] in ("status", "embed"):
+        con = connect(); update(con)
+        if argv[0] == "status": status(con); return 0
+        cfg = embed_config() or die("SEARCH_EMBED_URL is not set")
+        embed_missing(con, cfg); return 0
+    args = {"in": "", "type": "", "status": "", "all_status": False, "hybrid": False, "raw": False, "limit": 10, "words": []}
+    it = iter(argv)
+    for a in it:
+        if a == "--in":
+            v = next(it, "")
+            if v not in SCOPES + ("all",): die("--in: knowledge|memory|tasks|artifacts|all")
+            args["in"] = v
+        elif a in ("--type", "--status"): args[a[2:]] = next(it, "")
+        elif a == "--limit": args["limit"] = max(1, min(30, int(next(it, "10"))))
+        elif a == "--all-status": args["all_status"] = True
+        elif a == "--hybrid": args["hybrid"] = True
+        elif a == "--raw": args["raw"] = True
+        else: args["words"].append(a)
+    if not args["words"]: die("no search terms", 2)
+    con = connect(); update(con)
+    return search(con, args)
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

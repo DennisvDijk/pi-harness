@@ -1,0 +1,24 @@
+{
+  "name": "work",
+  "sandbox": "srt",
+  "shedBackend": "colima",
+  "shed": "local-mac",
+  "companyGateway": true,
+  "localModels": false,
+  "home-inference": false,
+  "gateWaiver": "off",
+  "attest": "required",
+  "telemetry": "off",
+  "providers": ["company-litellm"],
+  "modelPolicy": {
+    "requireHostSubstrings": ["REPLACE-litellm.example.internal"],
+    "forbidHostSubstrings": ["api.anthropic.com", "api.openai.com", "REPLACE-home-inference", "localhost", "127.0.0.1"],
+    "forbidKeychainServices": ["pi-home-"]
+  },
+  "allowedRemoteSubstrings": ["REPLACE-gitlab.example.internal"],
+  "deniedRemoteSubstrings": ["github.com", "gitlab.com"],
+  "vcs": { "pushPrefix": "agent/", "forge": "glab" },
+  "proxy": { "useSystemCA": true },
+  "memory": { "embeddings": "none", "shared": false },
+  "workCode": true
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Pi harness personal-shed queue (one task at a time)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PI_PROFILE=shed
+Environment=PI_GATE_WAIVER=off
+Environment=PI_SANDBOX=container
+ExecStart=%h/.local/bin/pi-harness queue list
+# Replace with the runner you trust, for example a script that starts
+# `docker compose run` on the next queue file inside its own worktree.
+# Do not point this unit at a work repository.
+
+[Install]
+WantedBy=default.target

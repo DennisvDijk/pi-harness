@@ -1,0 +1,20 @@
+{
+  "name": "pi-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trust harness for the Pi coding agent: deterministic gates, sandboxing, and independent review.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pi-harness": "./bin/pi-harness"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0"
+  },
+  "scripts": {
+    "test": "bash selftest.sh ./core"
+  }
+}

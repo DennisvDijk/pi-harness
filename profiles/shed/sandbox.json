@@ -1,0 +1,5 @@
+{
+  "allowedDomains": ["api.anthropic.com", "api.openai.com", "REPLACE-home-inference"],
+  "unsandboxedCommands": [],
+  "extraWritablePaths": ["~/.cache", "~/.npm"]
+}

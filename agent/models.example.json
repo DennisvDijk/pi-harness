@@ -1,0 +1,23 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "home-inference": {
+      "name": "home inference server vLLM (personal profile only)",
+      "baseUrl": "http://REPLACE-home-inference:8000/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        { "id": "REPLACE-home-inference-model", "name": "home inference server model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
+      ]
+    },
+    "anthropic": {
+      "name": "Anthropic direct (personal profile only)",
+      "baseUrl": "https://api.anthropic.com",
+      "api": "anthropic-messages",
+      "apiKey": "!security find-generic-password -s pi-home-anthropic -w",
+      "models": [
+        { "id": "REPLACE-anthropic-model", "name": "Anthropic", "reasoning": true, "input": ["text", "image"], "contextWindow": 200000, "maxTokens": 32000 }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# OpenShell provider profile: your LiteLLM gateway. The sandbox only ever sees a placeholder in
+# LITELLM_API_KEY; the OpenShell proxy writes the real key into the x-api-key header on requests to
+# this host (Pi's anthropic-messages client sends x-api-key).
+id: litellm-gateway
+display_name: LiteLLM gateway
+description: Model access through the organisation's LiteLLM gateway
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    env_vars: [LITELLM_API_KEY]
+    required: true
+    description: LiteLLM virtual key (scoped, short-lived where possible)
+    auth_style: header
+    header_name: x-api-key
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: REPLACE-litellm.example.internal
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/local/bin/node

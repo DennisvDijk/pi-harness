@@ -1,0 +1,14 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "company-litellm": {
+      "name": "Company LiteLLM via the inject gateway",
+      "baseUrl": "http://gateway:8080/company",
+      "api": "openai-completions",
+      "apiKey": "injected",
+      "models": [
+        { "id": "REPLACE-company-deployment", "name": "Company model", "reasoning": true, "input": ["text"], "contextWindow": 128000, "maxTokens": 16384 }
+      ]
+    }
+  }
+}

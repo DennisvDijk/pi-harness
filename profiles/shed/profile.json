@@ -1,0 +1,28 @@
+{
+  "name": "shed",
+  "sandbox": "container",
+  "shed": "personal",
+  "companyGateway": false,
+  "localModels": true,
+  "home-inference": true,
+  "gateWaiver": "off",
+  "attest": "required",
+  "telemetry": "off",
+  "providers": ["home-inference", "anthropic", "openai"],
+  "modelPolicy": {
+    "forbidHostSubstrings": ["REPLACE-litellm.example.internal", "openai.azure.com", "cognitiveservices.azure.com"],
+    "forbidKeychainServices": ["pi-work-"]
+  },
+  "allowedRemoteSubstrings": [],
+  "deniedRemoteSubstrings": ["REPLACE-gitlab.example.internal"],
+  "vcs": { "pushPrefix": "agent/", "forge": "gh" },
+  "proxy": { "useSystemCA": false },
+  "memory": { "embeddings": "optional-local" },
+  "workCode": false,
+  "tailscale": {
+    "inbound": "tailnet-only",
+    "tags": ["tag:pi-shed"],
+    "subnetRouter": false,
+    "ssh": "tailscale-ssh"
+  }
+}
