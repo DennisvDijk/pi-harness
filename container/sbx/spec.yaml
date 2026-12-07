@@ -17,4 +17,4 @@ network:
   allowedDomains:
     - "api.anthropic.com:443"
     - "api.openai.com:443"
-    - "REPLACE-home-inference:8000"
+    - "home-inference:8000"

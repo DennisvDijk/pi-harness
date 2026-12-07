@@ -1,13 +1,13 @@
-# OpenShell provider profile: vLLM on the home inference server (NVIDIA's OpenShell + Pi + vLLM playbook pattern).
-# vLLM needs no key. Bind vLLM to the LAN only behind a firewall: it has no authentication.
+# OpenShell provider profile: vLLM on a home inference server.
+# vLLM needs no key. Bind it to the private network only: it has no authentication.
 id: home-inference-vllm
-display_name: home inference server vLLM
-description: Local OpenAI-compatible inference on the home inference server
+display_name: Home inference server (vLLM)
+description: Local OpenAI-compatible inference
 category: inference
 inference_capable: true
 credentials: []
 endpoints:
-  - host: REPLACE-home-inference              # or host.openshell.internal when vLLM runs on the gateway host
+  - host: home-inference                 # or host.openshell.internal when vLLM runs on the gateway host
     port: 8000
     protocol: rest
     access: read-write

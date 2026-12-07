@@ -13,9 +13,9 @@ Work and personal do not share a config directory, a keychain item, or a model h
 
 | | Profile | Models | Machine | Default sandbox |
 |---|---|---|---|---|
-| 🏠 | `home` | home inference server (vLLM) and/or `api.anthropic.com`, `api.openai.com` | Personal Mac | `srt` |
-| 🛖 | `shed` | Same as home. No company LiteLLM. | Ubuntu box or home inference server, on your tailnet | container + squid |
-| 💼 | `work` | Company LiteLLM only. home inference server and the public APIs are refused. | Work Mac | `srt` |
+| 🏠 | `home` | A home inference server (vLLM) and/or `api.anthropic.com`, `api.openai.com` | Personal Mac | `srt` |
+| 🛖 | `shed` | Same as home. No company LiteLLM. | An always-on Linux box on your tailnet | container + squid |
+| 💼 | `work` | Company LiteLLM only. The home inference server and the public APIs are refused. | Work Mac | `srt` |
 
 `srt` is [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime): Seatbelt on macOS, bubblewrap on Linux. No admin, no Docker.
 
@@ -30,7 +30,7 @@ Needs Node 22.19 or newer, git, and jq. `install.sh` installs Pi with `npm --ign
 ```bash
 ./install.sh --profile home --sandbox srt --prefix ~/.local
 source ~/.pi/profiles/home/env.sh
-# edit ~/.pi/profiles/home/agent/models.json (home inference server host, or a direct API)
+# edit ~/.pi/profiles/home/agent/models.json (home-inference host, or a direct API)
 pi-harness doctor
 ```
 

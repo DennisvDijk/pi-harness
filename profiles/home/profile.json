@@ -4,7 +4,7 @@
   "shed": false,
   "companyGateway": false,
   "localModels": true,
-  "home-inference": true,
+  "homeInference": true,
   "gateWaiver": "ask",
   "attest": "optional",
   "telemetry": "off",

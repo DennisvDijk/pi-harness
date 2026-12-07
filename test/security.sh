@@ -20,7 +20,7 @@ done
 bash "$CORE/profile-policy.sh" models "$ROOT/profiles/home/profile.json" "$ROOT/profiles/work/models.json" >"$T/pol.out" 2>&1 \
   && bad "home profile accepted work models" || ok "home profile rejects company LiteLLM models"
 bash "$CORE/profile-policy.sh" models "$ROOT/profiles/work/profile.json" "$ROOT/profiles/home/models.json" >"$T/pol.out" 2>&1 \
-  && bad "work profile accepted personal models" || ok "work profile rejects home inference server and direct provider models"
+  && bad "work profile accepted personal models" || ok "work profile rejects the home inference server and direct provider models"
 bash "$CORE/profile-policy.sh" remote "$ROOT/profiles/work/profile.json" "git@github.com:someone/repo.git" >"$T/pol.out" 2>&1 \
   && bad "work profile allowed github" || ok "work profile denies github.com remotes"
 python3 - <<PY && ok "unsandboxedCommands empty in every shipped sandbox.json" || bad "unsandboxedCommands"

@@ -1,6 +1,6 @@
 # Work profile
 
-The work Mac cannot reach the home inference server or the personal Linux box. The only model is the company LiteLLM gateway, with Entra in front of it. `profiles/work/models.json` has one provider. Doctor fails if a home inference server or api.anthropic.com / api.openai.com host appears.
+The work Mac cannot reach the home inference server or the personal Linux box. The only model is the company LiteLLM gateway, with Entra in front of it. `profiles/work/models.json` has one provider. Doctor fails if that server or api.anthropic.com / api.openai.com appears.
 
 Keys:
 
