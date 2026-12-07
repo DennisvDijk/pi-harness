@@ -2,6 +2,8 @@
 # A release install updates by downloading a tarball and checking SHA256SUMS.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ver=$(tr -d '[:space:]' <"$ROOT/VERSION")
+ver=${ver#v}
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/pi-relup.XXXXXX")"
 trap 'chmod -R u+w "$TMP" 2>/dev/null || true; rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"
@@ -35,9 +37,9 @@ INSTALL_SANDBOX=srt
 INSTALL_PREFIX=$PREFIX
 INSTALL_USE_MISE=0
 EOF
-PI_HARNESS_RELEASE_DIR="$TMP/dist" bash "$ROOT/bin/pi-harness" update --to v0.1.0 >"$TMP/out"
+PI_HARNESS_RELEASE_DIR="$TMP/dist" bash "$ROOT/bin/pi-harness" update --to "v${ver}" >"$TMP/out"
 grep -q 'checksum ok' "$TMP/out"
 grep -q 'update: done' "$TMP/out"
-grep -q '^HARNESS_VERSION=0.1.0$' "$HOME/.pi/harness/installed-by-us.env" || grep -q "^HARNESS_VERSION='0.1.0'$" "$HOME/.pi/harness/installed-by-us.env"
+grep -q "^HARNESS_VERSION=${ver}$" "$HOME/.pi/harness/installed-by-us.env" || grep -q "^HARNESS_VERSION='${ver}'$" "$HOME/.pi/harness/installed-by-us.env"
 grep -q '^INSTALL_SOURCE=release$' "$HOME/.pi/harness/installed-by-us.env" || grep -q "^INSTALL_SOURCE='release'$" "$HOME/.pi/harness/installed-by-us.env"
 echo "update from release: ok"
