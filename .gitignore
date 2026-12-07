@@ -5,6 +5,7 @@ __pycache__/
 .pi/index/
 dist/
 .env
+mise.local.toml
 provider_key
 litellm_key
 **/corp-ca.pem

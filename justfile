@@ -147,9 +147,26 @@ selftest:
     export PI_PKG_DIR="${PI_PKG_DIR:-$PWD/node_modules/@earendil-works/pi-coding-agent}"
     bash selftest.sh ./core
 
+# Render README and the docs. glow when it is installed, otherwise cat.
+docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=(README.md docs/security.md docs/philosophy.md docs/work.md docs/threat-model.md)
+    if command -v glow >/dev/null 2>&1; then
+      for f in "${files[@]}"; do
+        glow "$f"
+      done
+    else
+      printf '%s\n' "glow is not installed. Showing the markdown as text."
+      for f in "${files[@]}"; do
+        printf '\n# %s\n\n' "$f"
+        cat "$f"
+      done
+    fi
+
 # shellcheck the scripts CI checks
 lint:
-    shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh test/uninstall.sh test/versions-sync.sh test/setup-work.sh test/doctor-fix.sh test/update.sh test/update-release.sh test/release-tarball.sh evals/run.sh core/release.sh core/release-tarball.sh
+    shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh test/uninstall.sh test/versions-sync.sh test/setup-work.sh test/doctor-fix.sh test/update.sh test/update-release.sh test/release-tarball.sh test/work-restrictions.sh evals/run.sh core/release.sh core/release-tarball.sh
 
 # The CI suite
 test: lint
@@ -158,6 +175,7 @@ test: lint
     export PATH="$PWD/node_modules/.bin:$PATH"
     export PI_PKG_DIR="${PI_PKG_DIR:-$PWD/node_modules/@earendil-works/pi-coding-agent}"
     bash test/versions-sync.sh
+    bash test/work-restrictions.sh
     bash selftest.sh ./core
     bash evals/run.sh
     bash bin/pi-harness doctor --repo

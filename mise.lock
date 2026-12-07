@@ -2,6 +2,95 @@
 
 lockfile_version = 5
 
+[[tools."aqua:binwiederhier/ntfy"]]
+version = "2.38.3"
+backend = "aqua:binwiederhier/ntfy"
+specifiers = ["2.38.3"]
+
+[tools."aqua:binwiederhier/ntfy"."platforms.linux-arm64"]
+checksum = "sha256:43b9e0b7a841210d09cefdc75dd25f5419529cdfe2677c551c2e5b6420e03ed1"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343289"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.linux-arm64-musl"]
+checksum = "sha256:43b9e0b7a841210d09cefdc75dd25f5419529cdfe2677c551c2e5b6420e03ed1"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343289"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.linux-x64"]
+checksum = "sha256:b47bbfb7f93f0993aa19fc0412a686f11ea350644fcea598b8c37bcae3ced9e8"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343293"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.linux-x64-musl"]
+checksum = "sha256:b47bbfb7f93f0993aa19fc0412a686f11ea350644fcea598b8c37bcae3ced9e8"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343293"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.macos-arm64"]
+checksum = "sha256:4ebce86421c4025f5cc5fb35cdc06b5d5f9050945ad6a94d0995e1a37f496064"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343379"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.macos-x64"]
+checksum = "sha256:4ebce86421c4025f5cc5fb35cdc06b5d5f9050945ad6a94d0995e1a37f496064"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343379"
+
+[tools."aqua:binwiederhier/ntfy"."platforms.windows-x64"]
+checksum = "sha256:25cd32b5a72b86e344805206770eab5052cc1c297b03ebffc340b96bc762c538"
+checksum_source = "mise-versions"
+url = "https://github.com/binwiederhier/ntfy/releases/download/v2.38.3/ntfy_2.38.3_windows_amd64.zip"
+url_api = "https://api.github.com/repos/binwiederhier/ntfy/releases/assets/801343386"
+
+[[tools.delta]]
+version = "0.23.0"
+backend = "aqua:dandavison/delta"
+specifiers = ["0.23.0"]
+unsupported_platforms = ["macos-x64"]
+
+[tools.delta."platforms.linux-arm64"]
+checksum = "sha256:372f3247b8a53201f254a914afebf168e56428d2bb4a2066c6cdf917c6a2ba21"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805657477"
+
+[tools.delta."platforms.linux-arm64-musl"]
+checksum = "sha256:372f3247b8a53201f254a914afebf168e56428d2bb4a2066c6cdf917c6a2ba21"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805657477"
+
+[tools.delta."platforms.linux-x64"]
+checksum = "sha256:eca9c305f0164bc51413f68aa0722c5bf9d879881fe006a65464ff4325519f26"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805654304"
+
+[tools.delta."platforms.linux-x64-musl"]
+checksum = "sha256:1472cad04c27ef25e986a04bdec77f8eb0c2ba3b1a8c9c0a5ac5440e2a10c17a"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805655490"
+
+[tools.delta."platforms.macos-arm64"]
+checksum = "sha256:59d7c09bf77d0e7c16de6a763401192a0fb21d72f76d037caa75493fbbfa751e"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805655133"
+
+[tools.delta."platforms.windows-x64"]
+checksum = "sha256:8dafc839dec532f0c6aab7cbbdb346d61f86774f27a910e0d3ecc1e36a5c2423"
+checksum_source = "mise-versions"
+url = "https://github.com/dandavison/delta/releases/download/0.23.0/delta-0.23.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/dandavison/delta/releases/assets/805662000"
+
 [[tools.gitleaks]]
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"
@@ -48,6 +137,100 @@ checksum = "sha256:d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332af
 checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378333178"
+
+[[tools.glow]]
+version = "3.1.0"
+backend = "aqua:charmbracelet/glow"
+specifiers = ["3.1.0"]
+
+[tools.glow."platforms.linux-arm64"]
+checksum = "sha256:909b02376eafd60480e19b2549aded0ee7e5533c438aa0bdabafcb144bc16991"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452078"
+provenance = "cosign"
+
+[tools.glow."platforms.linux-arm64-musl"]
+checksum = "sha256:909b02376eafd60480e19b2549aded0ee7e5533c438aa0bdabafcb144bc16991"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452078"
+provenance = "cosign"
+
+[tools.glow."platforms.linux-x64"]
+checksum = "sha256:cd7d25a9dda31e658b543b22628838f84fb4752d531ddbef882c3ef8133096d7"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452206"
+provenance = "cosign"
+
+[tools.glow."platforms.linux-x64-musl"]
+checksum = "sha256:cd7d25a9dda31e658b543b22628838f84fb4752d531ddbef882c3ef8133096d7"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452206"
+provenance = "cosign"
+
+[tools.glow."platforms.macos-arm64"]
+checksum = "sha256:83b9436168493e5bf11b544f17282c1dee7ae68a0048e0d684813395145c9080"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452070"
+provenance = "cosign"
+
+[tools.glow."platforms.macos-x64"]
+checksum = "sha256:a4e47dc3b017558d9da5b6c74908e6ccb535c13d979feaca1bfc93a1cccdde78"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452199"
+provenance = "cosign"
+
+[tools.glow."platforms.windows-x64"]
+checksum = "sha256:343b25c1d1942b42713822a5fcfdfe39fba2eb9059e190729c5d45e0307990ff"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452077"
+provenance = "cosign"
+
+[[tools.gum]]
+version = "2.0.2"
+backend = "aqua:charmbracelet/gum"
+specifiers = ["2.0.2"]
+
+[tools.gum."platforms.linux-arm64"]
+checksum = "sha256:8ebf8b54ec1e8c81f2bb58b59ff9b70998186a4d11375f0cf357b80e0ccfa1d5"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508724"
+provenance = "cosign"
+
+[tools.gum."platforms.linux-arm64-musl"]
+checksum = "sha256:8ebf8b54ec1e8c81f2bb58b59ff9b70998186a4d11375f0cf357b80e0ccfa1d5"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508724"
+provenance = "cosign"
+
+[tools.gum."platforms.linux-x64"]
+checksum = "sha256:d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508723"
+provenance = "cosign"
+
+[tools.gum."platforms.linux-x64-musl"]
+checksum = "sha256:d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508723"
+provenance = "cosign"
+
+[tools.gum."platforms.macos-arm64"]
+checksum = "sha256:4777a69b1170b8db23c95d5889fb32186cfda1a3ac950d339aa17e3513633890"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508714"
+provenance = "cosign"
+
+[tools.gum."platforms.macos-x64"]
+checksum = "sha256:5374966c7c7199ea879fcaa525ddc6d447a098d3d35496e430a9a1ef38d30485"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508719"
+provenance = "cosign"
+
+[tools.gum."platforms.windows-x64"]
+checksum = "sha256:0397091dec9b4e8f00e02b90fd3eb07bf45acabbdb61d67437950f18e03a8b79"
+url = "https://github.com/charmbracelet/gum/releases/download/v2.0.2/gum_2.0.2_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/charmbracelet/gum/releases/assets/585508763"
+provenance = "cosign"
 
 [[tools.herdr]]
 version = "0.9.5"
@@ -190,6 +373,53 @@ checksum_source = "mise-versions"
 url = "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/casey/just/releases/assets/643131303"
 
+[[tools.lefthook]]
+version = "2.3.2"
+backend = "aqua:evilmartians/lefthook"
+specifiers = ["2.3.2"]
+
+[tools.lefthook."platforms.linux-arm64"]
+checksum = "sha256:41dc054445228747dacbac5f49ff37348e393a8cedfb75b293f3dc42d6d76765"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_aarch64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846505082"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.linux-arm64-musl"]
+checksum = "sha256:41dc054445228747dacbac5f49ff37348e393a8cedfb75b293f3dc42d6d76765"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_aarch64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846505082"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.linux-x64"]
+checksum = "sha256:19fe5263ed5f1139f68c43b7d36427e087f2284f8cec5ae7860acce9cbf0e64f"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_x86_64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846504938"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.linux-x64-musl"]
+checksum = "sha256:19fe5263ed5f1139f68c43b7d36427e087f2284f8cec5ae7860acce9cbf0e64f"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_x86_64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846504938"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.macos-arm64"]
+checksum = "sha256:bb45e1f599b36e84d113de71661fc46842748f858f7185a180f93b22058e9ddf"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_MacOS_arm64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846504973"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.macos-x64"]
+checksum = "sha256:f9c32985bb5220cd48ec804c4e848c9b79ca833dde7fb9c39bbd3ee451ad0928"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_MacOS_x86_64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846504987"
+provenance = "github-attestations"
+
+[tools.lefthook."platforms.windows-x64"]
+checksum = "sha256:70b6be4a1ce7548b3299393a99584c6198b496ec29af36f2f761a1e15d1829c5"
+url = "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Windows_x86_64.gz"
+url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/846504933"
+provenance = "github-attestations"
+
 [[tools.node]]
 version = "22.23.5"
 backend = "core:node"
@@ -228,6 +458,53 @@ version = "0.0.83"
 aube = { path = ".mise/locks/npm-anthropic-ai-sandbox-runtime/0.0.83", digest = "sha256:9a0dca5745d0254203eb89bd180ebbeefb8b4f892002b8ba9eef5b5e91b4ddd7" }
 backend = "npm:@anthropic-ai/sandbox-runtime"
 specifiers = ["0.0.83"]
+
+[[tools.osv-scanner]]
+version = "2.7.1"
+backend = "aqua:google/osv-scanner"
+specifiers = ["2.7.1"]
+
+[tools.osv-scanner."platforms.linux-arm64"]
+checksum = "sha256:983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165576"
+
+[tools.osv-scanner."platforms.linux-arm64-musl"]
+checksum = "sha256:983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165576"
+
+[tools.osv-scanner."platforms.linux-x64"]
+checksum = "sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165286"
+
+[tools.osv-scanner."platforms.linux-x64-musl"]
+checksum = "sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165286"
+
+[tools.osv-scanner."platforms.macos-arm64"]
+checksum = "sha256:b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165290"
+
+[tools.osv-scanner."platforms.macos-x64"]
+checksum = "sha256:b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165293"
+
+[tools.osv-scanner."platforms.windows-x64"]
+checksum = "sha256:7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_amd64.exe"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165294"
 
 [[tools.python]]
 version = "3.12.16"
@@ -360,3 +637,50 @@ checksum = "sha256:8a4e35ab0b331c85d73567b12f2a444df187f483e5079ceffa6bda1faa2e7
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.zip"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/279056944"
+
+[[tools.shfmt]]
+version = "3.15.0"
+backend = "aqua:mvdan/sh"
+specifiers = ["3.15.0"]
+
+[tools.shfmt."platforms.linux-arm64"]
+checksum = "sha256:80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_arm64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817761931"
+
+[tools.shfmt."platforms.linux-arm64-musl"]
+checksum = "sha256:80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_arm64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817761931"
+
+[tools.shfmt."platforms.linux-x64"]
+checksum = "sha256:f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817762022"
+
+[tools.shfmt."platforms.linux-x64-musl"]
+checksum = "sha256:f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817762022"
+
+[tools.shfmt."platforms.macos-arm64"]
+checksum = "sha256:f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_darwin_arm64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817762072"
+
+[tools.shfmt."platforms.macos-x64"]
+checksum = "sha256:443074cbeda9421d3733e33f2600f918f92a0e3386dfd012379a7c933f06e89d"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_darwin_amd64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817762089"
+
+[tools.shfmt."platforms.windows-x64"]
+checksum = "sha256:78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_windows_amd64.exe"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817761857"

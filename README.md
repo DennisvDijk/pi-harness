@@ -3,7 +3,7 @@
 [![ci](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml)
 [MIT](LICENSE)
 
-A harness for the [Pi](https://github.com/earendil-works/pi) coding agent. Pi is pinned at 1.8.0. This release is v0.1.0.
+A harness for the [Pi](https://github.com/earendil-works/pi) coding agent. Pi is pinned at 1.8.0. `pi-harness --version` prints the harness release.
 
 The harness decides when a change is done. A run cannot settle while the fast gates fail. You still merge.
 
@@ -71,13 +71,17 @@ cd "pi-harness-${ver}"
 | `just status` | version, profile, receipt |
 | `just uninstall work` | print the plan |
 | `just uninstall work --yes` | delete what this install recorded |
-| `pi-harness --version` | `v0.1.0` |
+| `pi-harness --version` | the harness release, from `VERSION` |
+| `pi-harness activate work` | write `mise.local.toml` so this directory loads the work profile |
+| `just docs` | render these docs with glow, or as text if glow is absent |
 
 `./install.sh` still works if you do not have `just`. `--no-deps` skips tools. `--use-mise` forces `mise install`.
 
 ## Security
 
 The host runs the gates. Bash cannot push, fetch, or clone; `vcs_push` and the other typed tools can, on a fixed argv, and only onto an `agent/` branch. Reviewers are a second `pi` with a clean environment. Attestations are signed gate records. Details are in [docs/threat-model.md](docs/threat-model.md) and [docs/philosophy.md](docs/philosophy.md).
+
+What the optional tools send off the machine, and what they must not, is in [docs/security.md](docs/security.md). gum, delta, lefthook, shfmt, glow, ntfy, and osv-scanner are exact pins. They are skipped when the binary is absent. `pi-harness activate <profile>` is the mise `[env]` path; `source ~/.pi/profiles/<profile>/env.sh` still works. Neither file holds an API key. ntfy is refused on the work profile. osv-scanner on work stays on the local database.
 
 `pi-harness doctor --security` reruns `test/security.sh`. CI runs that suite. It does not build the container image, start Colima, or call a live model.
 
@@ -106,6 +110,7 @@ just test
 ## Docs
 
 - [Philosophy](docs/philosophy.md)
+- [Tool security](docs/security.md)
 - [Threat model](docs/threat-model.md)
 - [Sandbox backends](docs/sandbox.md)
 - [Work profile](docs/work.md)

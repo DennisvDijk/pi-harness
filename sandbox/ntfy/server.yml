@@ -1,0 +1,11 @@
+# Home-side ntfy. Bind this host's Tailscale address only.
+# Replace 100.64.0.1 with the address from `tailscale ip -4`.
+# Do not bind every interface, a public NIC, or the public hosted service.
+# Certificates are the Tailscale HTTPS pair (`tailscale cert`). Do not disable verification.
+listen-http: ""
+listen-https: "100.64.0.1:443"
+key-file: "/var/lib/ntfy/tailscale.key"
+cert-file: "/var/lib/ntfy/tailscale.crt"
+behind-proxy: false
+auth-default-access: "deny-all"
+auth-file: "/var/lib/ntfy/user.db"

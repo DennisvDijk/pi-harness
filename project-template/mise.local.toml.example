@@ -1,0 +1,6 @@
+# Run `pi-harness activate home|work|shed` in this directory instead of copying this file.
+# The generated mise.local.toml points at ~/.pi/profiles/<profile>/profile.env.
+# That file has no API keys. Tokens stay in the keychain.
+[env]
+_.file = "/ABSOLUTE/PATH/.pi/profiles/work/profile.env"
+_.path = ["/ABSOLUTE/PATH/.local/bin"]

@@ -132,6 +132,13 @@ doctor_fix() {
         mv "$envf.fix" "$envf"
       fi
     fi
+    dotenv="$HOME/.pi/profiles/$profile/profile.env"
+    if [ -f "$dotenv" ] && grep -q 'NODE_TLS_REJECT_UNAUTHORIZED=' "$dotenv"; then
+      if fix_confirm "Remove NODE_TLS_REJECT_UNAUTHORIZED from $dotenv (TLS stays verified)"; then
+        grep -v 'NODE_TLS_REJECT_UNAUTHORIZED=' "$dotenv" >"$dotenv.fix" || true
+        mv "$dotenv.fix" "$dotenv"
+      fi
+    fi
     if ! grep -q 'NODE_USE_SYSTEM_CA=1' "$envf"; then
       if fix_confirm "Add NODE_USE_SYSTEM_CA=1 to $envf"; then
         printf '\nexport NODE_USE_SYSTEM_CA=1\n' >>"$envf"

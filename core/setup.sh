@@ -15,9 +15,17 @@ EOF
 setup_say() { printf '%s\n' "$*"; }
 setup_die() { printf '%s\n' "$*" >&2; exit 1; }
 
+setup_have_gum() {
+  command -v gum >/dev/null 2>&1 && [ -t 0 ] && [ "${SETUP_YES:-0}" != 1 ]
+}
+
 setup_confirm() {
   if [ "${SETUP_YES:-0}" = 1 ]; then
     return 0
+  fi
+  if setup_have_gum; then
+    gum confirm "$1"
+    return $?
   fi
   if [ ! -t 0 ]; then
     setup_say "not a terminal. Re-run with --yes to write this change."
@@ -32,6 +40,19 @@ setup_confirm() {
   esac
 }
 
+setup_show_diff() {
+  local dest="$1" tmp="$2" pager="${ROOT:-}/core/diff-pager.sh"
+  if [ -x "$pager" ]; then
+    if [ -f "$dest" ]; then diff -u "$dest" "$tmp" | "$pager" || true
+    else diff -u /dev/null "$tmp" | "$pager" || true
+    fi
+    return 0
+  fi
+  if [ -f "$dest" ]; then diff -u "$dest" "$tmp" || true
+  else diff -u /dev/null "$tmp" || true
+  fi
+}
+
 setup_commit() { # dest tempfile label
   local dest="$1" tmp="$2" label="$3" backup
   if [ -f "$dest" ] && cmp -s "$dest" "$tmp"; then
@@ -40,9 +61,7 @@ setup_commit() { # dest tempfile label
     return 0
   fi
   setup_say "diff: $label"
-  if [ -f "$dest" ]; then diff -u "$dest" "$tmp" || true
-  else diff -u /dev/null "$tmp" || true
-  fi
+  setup_show_diff "$dest" "$tmp"
   if setup_confirm "Write $dest?"; then
     backup="$HOME/.pi/backup-setup-${SETUP_TS}"
     mkdir -p "$backup"
@@ -65,6 +84,8 @@ setup_store_key() {
   local key=""
   if [ "${SETUP_KEY_STDIN:-0}" = 1 ]; then
     IFS= read -r key || true
+  elif setup_have_gum; then
+    key=$(gum input --password --prompt "LiteLLM API key (hidden, not stored on disk): ") || key=""
   elif [ -t 0 ]; then
     printf 'LiteLLM API key (hidden, not stored on disk): '
     read -rs key || true
@@ -197,16 +218,39 @@ setup_env_ca() {
     setup_die "refusing to leave TLS verification disabled"
   fi
   setup_commit "$envf" "$tmp" "env.sh" || true
+  dotenv="${envf%/env.sh}/profile.env"
+  if [ -f "$dotenv" ]; then
+    # shellcheck disable=SC1091
+    . "${ROOT:-}/core/profile-env.sh"
+    case "$mode" in
+      system)
+        profile_dotenv_upsert "$dotenv" NODE_USE_SYSTEM_CA 1
+        ;;
+      file)
+        profile_dotenv_upsert "$dotenv" NODE_USE_SYSTEM_CA 1
+        profile_dotenv_upsert "$dotenv" NODE_EXTRA_CA_CERTS "$ca_file"
+        ;;
+    esac
+    profile_env_reject_secrets "$dotenv" || setup_die "profile.env contains a secret assignment"
+  fi
 }
 
 setup_prompt() {
-  local label="$1" default="${2:-}" value
-  if [ -n "$default" ]; then
-    printf '%s [%s]: ' "$label" "$default" >&2
+  local label="$1" default="${2:-}" value=""
+  if setup_have_gum; then
+    if [ -n "$default" ]; then
+      value=$(gum input --prompt "$label: " --placeholder "$default" --value "$default") || value=""
+    else
+      value=$(gum input --prompt "$label: " --placeholder "$label") || value=""
+    fi
   else
-    printf '%s: ' "$label" >&2
+    if [ -n "$default" ]; then
+      printf '%s [%s]: ' "$label" "$default" >&2
+    else
+      printf '%s: ' "$label" >&2
+    fi
+    read -r value || value=""
   fi
-  read -r value || value=""
   if [ -z "$value" ]; then
     printf '%s\n' "$default"
   else

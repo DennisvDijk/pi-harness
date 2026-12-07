@@ -1,0 +1,23 @@
+name: renovate
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          configurationFile: renovate.json
+        env:
+          RENOVATE_PLATFORM: github
+          RENOVATE_REPOSITORIES: DennisvDijk/pi-harness
+          RENOVATE_ALLOWED_POST_UPGRADE_COMMANDS: '["^bash core/renovate-relock\\.sh$"]'

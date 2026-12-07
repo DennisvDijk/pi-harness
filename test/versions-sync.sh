@@ -18,14 +18,17 @@ full = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 def mise_version(name):
     quoted = re.escape(name)
-    m = re.search(rf'(?m)^[ \t]*"{quoted}"[ \t]*=[ \t]*"([^"]+)"', text)
-    if not m:
-        m = re.search(rf'(?m)^[ \t]*{quoted}[ \t]*=[ \t]*"([^"]+)"', text)
-    if not m:
-        m = re.search(rf'(?m)^[ \t]*{quoted}[ \t]*=[ \t]*\{{[^}}]*version[ \t]*=[ \t]*"([^"]+)"', text)
-    if not m:
-        sys.exit(f"mise.toml has no version for {name}")
-    return m.group(1)
+    patterns = [
+        rf'(?m)^[ \t]*"{quoted}"[ \t]*=[ \t]*"([^"]+)"',
+        rf'(?m)^[ \t]*{quoted}[ \t]*=[ \t]*"([^"]+)"',
+        rf'(?m)^[ \t]*"{quoted}"[ \t]*=[ \t]*\{{[^}}]*version[ \t]*=[ \t]*"([^"]+)"',
+        rf'(?m)^[ \t]*{quoted}[ \t]*=[ \t]*\{{[^}}]*version[ \t]*=[ \t]*"([^"]+)"',
+    ]
+    for pattern in patterns:
+        m = re.search(pattern, text)
+        if m:
+            return m.group(1)
+    sys.exit(f"mise.toml has no version for {name}")
 
 want = {
     "node": "NODE_VERSION",
@@ -38,6 +41,13 @@ want = {
     "semgrep": "SEMGREP_VERSION",
     "herdr": "HERDR_VERSION",
     "npm:@anthropic-ai/sandbox-runtime": "SRT_VERSION",
+    "gum": "GUM_VERSION",
+    "delta": "DELTA_VERSION",
+    "lefthook": "LEFTHOOK_VERSION",
+    "shfmt": "SHFMT_VERSION",
+    "osv-scanner": "OSV_SCANNER_VERSION",
+    "glow": "GLOW_VERSION",
+    "aqua:binwiederhier/ntfy": "NTFY_VERSION",
 }
 bad = 0
 for tool, key in want.items():
@@ -54,6 +64,10 @@ for tool, key in want.items():
         bad = 1
 if "lazy = true" not in text.split("herdr", 1)[1][:200]:
     print("herdr must stay lazy so mise install does not enable it")
+    bad = 1
+action_sha = env.get("RENOVATE_ACTION_SHA", "")
+if not re.fullmatch(r"[0-9a-f]{40}", action_sha):
+    print("RENOVATE_ACTION_SHA must be a 40-character commit")
     bad = 1
 if "lockfile = true" not in text:
     print("mise.toml must set lockfile = true")

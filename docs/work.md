@@ -23,6 +23,8 @@ just work
 
 `just work` runs `mise install`, `./install.sh --profile work --sandbox srt --prefix ~/.local`, `pi-harness setup work`, and `pi-harness doctor --security`. Without mise, `./install.sh` still installs the pins from `versions.env` and checks the checksums. `--no-deps` skips tools. herdr is in `mise.toml` as a lazy tool and is not installed by `mise install`. `just` itself is pinned in `mise.toml`.
 
+Inside a work checkout, `pi-harness activate work` writes `mise.local.toml` so mise sets the profile env. That replaces `source ~/.pi/profiles/work/env.sh`. The file has no API key. ntfy is not available on this profile: doctor fails if it is configured. `doctor --security` runs osv-scanner offline and does not send the dependency list off this Mac. See [security.md](security.md).
+
 `pi-harness setup work` writes `~/.pi/profiles/work/agent/models.json` and `profile.json`. It asks for the LiteLLM base URL, the model names, and the company git host (`allowedRemoteSubstrings`). The API key is hidden input and goes to the macOS keychain item `pi-work-litellm`. It is not written to disk. The wizard can set `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. It will not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. It shows a diff and keeps a backup under `~/.pi/backup-setup-*`.
 
 Non-interactive:
