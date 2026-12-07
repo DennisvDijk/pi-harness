@@ -29,6 +29,9 @@ in {
       PI_HARNESS_STATE_DIR = "$HOME/.local/state/pi-harness";
       PI_PROFILE_FILE = "$HOME/.pi/profiles/${cfg.profile}/profile.json";
       PI_SANDBOX_FILE = "$HOME/.pi/profiles/${cfg.profile}/sandbox.json";
+    } // lib.optionalAttrs (cfg.package != null) {
+      HARNESS_SHARE = "${cfg.package}/share/pi-harness";
+      HARNESS_CORE_DIR = "${cfg.package}/share/pi-harness/core";
     };
   };
 }

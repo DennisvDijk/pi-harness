@@ -26,7 +26,12 @@ bash "$CORE/profile-policy.sh" remote "$ROOT/profiles/work/profile.json" "git@gi
 python3 - <<PY && ok "unsandboxedCommands empty in every shipped sandbox.json" || bad "unsandboxedCommands"
 import json, pathlib, sys
 root = pathlib.Path("$ROOT")
-files = list(root.glob("profiles/*/sandbox.json")) + [root/"harness"/"sandbox.json"]
+files = list(root.glob("profiles/*/sandbox.json"))
+for extra in (root/"harness"/"sandbox.json", root/"sandbox.json"):
+    if extra.is_file():
+        files.append(extra)
+if not files:
+    sys.exit(1)
 bad = []
 for f in files:
     data = json.loads(f.read_text())
@@ -107,8 +112,13 @@ printf '%s' '{"action":"clone","url":"https://gitlab.example.internal/team/app.g
 printf '%s' '{"action":"mr","forge":"gh","title":"--force"}' | "$CORE/vcs-policy.sh" >/dev/null 2>&1 && bad "mr title flag" || ok "mr_open refuses a title that looks like a flag"
 
 # --- delegate environment ---
+CHILD_ENV="$ROOT/agent/extensions/trust/child-env.mjs"
+if [ ! -f "$CHILD_ENV" ] && [ -n "${PI_CODING_AGENT_DIR:-}" ]; then
+  CHILD_ENV="${PI_CODING_AGENT_DIR}/extensions/trust/child-env.mjs"
+fi
+if [ -f "$CHILD_ENV" ]; then
 node --input-type=module -e '
-import { childEnv } from "'"$ROOT"'/agent/extensions/trust/child-env.mjs";
+import { childEnv } from "'"$CHILD_ENV"'";
 const e = childEnv({
   PATH: "/bin", HOME: "/h", GH_TOKEN: "sek", SENTINEL_SECRET: "s", SSH_AUTH_SOCK: "/tmp/sock",
   PI_ATTEST_KEY: "/keys/id", OPENAI_API_KEY: "sk", PI_PROFILE: "work", LANG: "C"
@@ -118,6 +128,9 @@ if (bad.length) { console.error(bad.join(",")); process.exit(1); }
 if (e.PI_TRUST_ROLE !== "reviewer" || e.AGENT_GATE !== "off" || e.PI_GATE_WAIVER !== "off") process.exit(1);
 if (e.PATH !== "/bin" || e.PI_PROFILE !== "work") process.exit(1);
 ' && ok "delegate child env drops tokens, the attest key and the ssh agent" || bad "child env"
+else
+  bad "child-env.mjs not found" "$CHILD_ENV"
+fi
 
 # --- attestation: sign, verify, tamper ---
 repo "$T/att"
