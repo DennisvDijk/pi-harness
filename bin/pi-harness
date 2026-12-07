@@ -100,6 +100,18 @@ fi
 say() { printf '%s\n' "$*"; }
 die() { say "$*" >&2; exit 1; }
 
+harness_version() {
+  local v="unknown"
+  if [ -f "$ROOT/VERSION" ]; then
+    v=$(tr -d '[:space:]' <"$ROOT/VERSION")
+  fi
+  case "$v" in
+    v*) printf '%s\n' "$v" ;;
+    unknown) printf '%s\n' "$v" ;;
+    *) printf 'v%s\n' "$v" ;;
+  esac
+}
+
 profile_env() {
   local p="${PI_PROFILE:-home}"
   local dir="${PI_PROFILE_DIR:-$HOME/.pi/profiles/$p}"
@@ -116,9 +128,23 @@ cmd="${1:-doctor}"
 shift || true
 
 case "$cmd" in
+  --version|-V)
+    harness_version
+    ;;
   version)
-    say "pi-harness profiles against Pi ${PI_VERSION:-unknown}"
+    say "$(harness_version)"
+    say "pi pin ${PI_VERSION:-unknown}"
     command -v pi >/dev/null 2>&1 && pi --version || true
+    ;;
+  status)
+    say "$(harness_version)"
+    profile_env
+    say "profile ${PI_PROFILE:-unset}"
+    if [ -f "$HOME/.pi/harness/installed-by-us.env" ]; then
+      say "receipt $HOME/.pi/harness/installed-by-us.env"
+    else
+      say "no install receipt"
+    fi
     ;;
   setup)
     # shellcheck disable=SC1090
@@ -155,6 +181,8 @@ case "$cmd" in
     note() { say "ok    $1"; }
     bad() { say "FAIL  $1"; [ -n "${2:-}" ] && say "      $2"; fail=$((fail + 1)); }
     soft() { say "warn  $1"; [ -n "${2:-}" ] && say "      $2"; warn=$((warn + 1)); }
+
+    note "pi-harness $(harness_version)"
 
     node_ok=0
     if command -v node >/dev/null 2>&1; then
@@ -308,6 +336,6 @@ case "$cmd" in
     esac
     ;;
   *)
-    die "usage: pi-harness doctor [--security] [--repo] [--fix] [--yes] | setup work|home|shed | update | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
+    die "usage: pi-harness --version | doctor [--security] [--repo] [--fix] [--yes] | status | setup work|home|shed | update [--to vX.Y.Z|main] | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
     ;;
 esac

@@ -15,17 +15,13 @@ Remotes: github.com and gitlab.com are denied until you replace `deniedRemoteSub
 ## Few commands
 
 ```bash
-git clone https://github.com/DennisvDijk/pi-harness.git
-cd pi-harness
+brew install mise
 # If the company proxy rewrites TLS, export HTTPS_PROXY and NODE_EXTRA_CA_CERTS first.
 mise install
-./install.sh --profile work --sandbox srt --prefix ~/.local
-source ~/.pi/profiles/work/env.sh
-pi-harness setup work
-pi-harness doctor --security
+just work
 ```
 
-`mise install` is optional. Without mise, `./install.sh` installs the same pins from `versions.env` and checks the checksums itself. `--no-deps` skips tools. herdr is in `mise.toml` as a lazy tool and is not installed by `mise install`.
+`just work` runs `mise install`, `./install.sh --profile work --sandbox srt --prefix ~/.local`, `pi-harness setup work`, and `pi-harness doctor --security`. Without mise, `./install.sh` still installs the pins from `versions.env` and checks the checksums. `--no-deps` skips tools. herdr is in `mise.toml` as a lazy tool and is not installed by `mise install`. `just` itself is pinned in `mise.toml`.
 
 `pi-harness setup work` writes `~/.pi/profiles/work/agent/models.json` and `profile.json`. It asks for the LiteLLM base URL, the model names, and the company git host (`allowedRemoteSubstrings`). The API key is hidden input and goes to the macOS keychain item `pi-work-litellm`. It is not written to disk. The wizard can set `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. It will not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. It shows a diff and keeps a backup under `~/.pi/backup-setup-*`.
 
@@ -39,7 +35,7 @@ printf '%s\n' "$LITELLM_KEY" | pi-harness setup work --yes --key-stdin \
   --ca system
 ```
 
-`pi-harness doctor --fix` installs a missing or old tool, puts the pinned `pi` on `PATH` when an older one is in front, restores harness files from the clone, and offers to source `env.sh` from the shell rc. `pi-harness update` runs `git pull --ff-only` in that clone, re-runs the recorded install, then `doctor --security`. A dirty tree or a non-fast-forward pull stops it.
+`pi-harness doctor --fix` installs a missing or old tool, puts the pinned `pi` on `PATH` when an older one is in front, restores harness files from the clone, and offers to source `env.sh` from the shell rc. `pi-harness update` fast-forwards `main` in a git install, or downloads a release tarball and checks `SHA256SUMS` for a release install. `--to vX.Y.Z` selects a tag. A dirty tree or a non-fast-forward pull stops a git update.
 
 That is the supported default. It needs no admin and no Docker. Work files stay on this Mac. Uninstall removes only what this install recorded, including mise tool versions it installed and not ones you already had.
 

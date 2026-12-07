@@ -17,7 +17,7 @@
         default = pkgs.mkShell {
           packages = with pkgs; [
             git jq ripgrep nodejs python3 python3Packages.pytest
-            shellcheck bubblewrap socat openssh gitleaks semgrep
+            shellcheck bubblewrap socat openssh gitleaks semgrep just
           ];
         };
       });

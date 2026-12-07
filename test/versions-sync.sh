@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# versions.env and mise.toml are the same pins. Fail if they drift.
+# versions.env, mise.toml, and mise.lock stay in lockstep. Every pin is X.Y.Z.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-python3 - "$ROOT/versions.env" "$ROOT/mise.toml" <<'PY'
+python3 - "$ROOT/versions.env" "$ROOT/mise.toml" "$ROOT/mise.lock" <<'PY'
 import re, sys
-env_path, toml_path = sys.argv[1:]
+env_path, toml_path, lock_path = sys.argv[1:]
 env = {}
 for line in open(env_path):
     line = line.split("#", 1)[0].strip()
@@ -13,6 +13,8 @@ for line in open(env_path):
     k, v = line.split("=", 1)
     env[k.strip()] = v.strip().strip('"').strip("'")
 text = open(toml_path).read()
+lock = open(lock_path).read()
+full = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 def mise_version(name):
     quoted = re.escape(name)
@@ -29,6 +31,7 @@ want = {
     "node": "NODE_VERSION",
     "python": "PYTHON_VERSION",
     "jq": "JQ_VERSION",
+    "just": "JUST_VERSION",
     "ripgrep": "RG_VERSION",
     "shellcheck": "SHELLCHECK_VERSION",
     "gitleaks": "GITLEAKS_VERSION",
@@ -43,9 +46,29 @@ for tool, key in want.items():
     if got != exp:
         print(f"{tool}: mise.toml {got} != versions.env {key}={exp}")
         bad = 1
+    elif not full.match(got):
+        print(f"{tool}: {got} is not an exact X.Y.Z pin")
+        bad = 1
+    elif f'version = "{got}"' not in lock and f"version = '{got}'" not in lock:
+        print(f"mise.lock has no version = \"{got}\" for {tool}")
+        bad = 1
 if "lazy = true" not in text.split("herdr", 1)[1][:200]:
     print("herdr must stay lazy so mise install does not enable it")
     bad = 1
+if "lockfile = true" not in text:
+    print("mise.toml must set lockfile = true")
+    bad = 1
+if "checksum = \"sha256:" not in lock:
+    print("mise.lock has no sha256 checksums")
+    bad = 1
+for m in re.finditer(r'(?m)version[ \t]*=[ \t]*"([^"]+)"', text):
+    if not full.match(m.group(1)):
+        print(f"unpinned mise.toml version: {m.group(1)}")
+        bad = 1
+for word in ("latest", "stable"):
+    if re.search(rf'(?m)^[^#]*\b{word}\b', text):
+        print(f"mise.toml contains {word}")
+        bad = 1
 sys.exit(bad)
 PY
-echo "versions.env and mise.toml match"
+echo "versions.env, mise.toml, and mise.lock match"
