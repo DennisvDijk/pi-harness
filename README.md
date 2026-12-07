@@ -3,204 +3,109 @@
 [![ci](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/DennisvDijk/pi-harness/actions/workflows/ci.yml)
 [MIT](LICENSE)
 
-A harness for the [Pi](https://github.com/earendil-works/pi) coding agent. Pi is pinned at 1.8.0 in `versions.env`.
+A harness for the [Pi](https://github.com/earendil-works/pi) coding agent. Pi is pinned at 1.8.0. This release is v0.1.0.
 
-The harness decides when a change is done. A run cannot settle while the fast gates fail. `merge-ready` is a report with gate output, secret and SAST scans, and reviewer notes. You still merge.
+The harness decides when a change is done. A run cannot settle while the fast gates fail. You still merge.
 
-Work and personal do not share a config directory, a keychain item, or a model host.
+## Why / philosophy
+
+Trust is enforced on the host, not promised by the model. Gates and the typed `vcs_*` tools run outside the model, and it cannot turn them off. The default is a small sandbox (`srt`, or a container when you choose it); you widen that on purpose. Installs are pinned, checksummed, and reversible: uninstall removes only what that install added. Home, shed, and work do not share config, secrets, or models, and work data stays on the work Mac. Reviewers run in a clean process. Attestations are evidence. A shed may do more than work. This is not a sandbox replacement, not a multi-agent orchestrator, and not a cloud product.
+
+The longer version is [docs/philosophy.md](docs/philosophy.md).
 
 ## Profiles
 
 | | Profile | Models | Machine | Default sandbox |
 |---|---|---|---|---|
-| 🏠 | `home` | A home inference server (vLLM) and/or `api.anthropic.com`, `api.openai.com` | Personal Mac | `srt` |
-| 🛖 | `shed` | Same as home. No company LiteLLM. | An always-on Linux box on your tailnet | container + squid |
+| 🏠 | `home` | A home inference server and/or `api.anthropic.com`, `api.openai.com` | Personal Mac | `srt` |
+| 🛖 | `shed` | Same as home. No company LiteLLM. | Your always-on Linux box | container + squid |
 | 💼 | `work` | Company LiteLLM only. The home inference server and the public APIs are refused. | Work Mac | `srt` |
 
-`srt` is [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime): Seatbelt on macOS, bubblewrap on Linux. No admin, no Docker.
-
-The work shed, if you turn it on, is Colima on that same Mac. It is not a cloud VM. See [docs/work.md](docs/work.md) and [docs/adr/0006-work-shed-local.md](docs/adr/0006-work-shed-local.md).
+`srt` is [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime): Seatbelt on macOS, bubblewrap on Linux. The work shed, if you turn it on, is Colima on that same Mac. It is not a cloud VM. See [docs/work.md](docs/work.md).
 
 ## Quickstart
 
-Needs a network the first time. `install.sh` installs Pi with `npm --ignore-scripts` and checks the integrity pin before it does. It also installs anything doctor or the gates still need, into the prefix, and skips a tool that is already new enough: git, jq, Node 22.23.5 (or any Node ≥ 22.19), Python 3.10+, ripgrep, srt, gitleaks, semgrep, and shellcheck. Checksums are in `versions.env`. `--no-deps` skips that. Colima and Docker are installed only when you pass `--sandbox colima` and Homebrew is already there.
+Pins live in `versions.env` and `mise.toml`. `mise.lock` has the checksums. `just` is one of those pins.
 
-### Home
+### Work Mac
 
 ```bash
-./install.sh --profile home --sandbox srt --prefix ~/.local
-source ~/.pi/profiles/home/env.sh
-# edit ~/.pi/profiles/home/agent/models.json (home-inference host, or a direct API)
-pi-harness doctor
+brew install mise
+mise install
+just work
 ```
 
-`doctor` on a checkout of this repo, with Pi 1.8.0 on `PATH`:
+`just work` installs the tools, runs `./install.sh --profile work --sandbox srt --prefix ~/.local`, asks the setup questions, and runs `pi-harness doctor --security`. Export `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS` first if a proxy rewrites TLS.
 
-```
-ok    node 22.23.5 (>= 22.19)
-ok    pi 1.8.0 matches the pin
-ok    shipped home/work/shed model files match their policies
-
-doctor: 0 failed, 0 warning
-```
-
-Nix, from a checkout:
+### Nix
 
 ```bash
 nix run .#pi-harness -- doctor --repo
 ```
 
-`programs.pi-harness.enable`, `profile`, and `package` are the home-manager options (`nix/hm-module.nix`). The module puts git, jq, ripgrep, Node, Python, shellcheck, gitleaks, semgrep, and OpenSSH on `home.packages`, plus bubblewrap and socat for `srt` / `bwrap`, and Colima or the Docker client when that sandbox is selected. It does not write `models.json`. `srt` is still the npm package from `install.sh`. `pi-harness uninstall` does not touch the Nix store; remove the module instead.
+`programs.pi-harness.enable` in `nix/hm-module.nix` puts git, jq, ripgrep, Node, Python, shellcheck, gitleaks, semgrep, OpenSSH, and just on `home.packages`, plus bubblewrap and socat for `srt`. It does not write `models.json`. `srt` is still installed by `install.sh`. Removing the module is how you uninstall a Nix install. `pi-harness uninstall` does not touch the Nix store.
 
-`nix flake check` runs the shell selftest with the Pi end-to-end tests skipped. GitHub Actions does not run Nix. There is no `flake.lock` in the repo yet.
-
-### Work
+### From a release
 
 ```bash
-git clone https://github.com/DennisvDijk/pi-harness.git
-cd pi-harness
-mise install
-./install.sh --profile work --sandbox srt --prefix ~/.local
-source ~/.pi/profiles/work/env.sh
-pi-harness setup work
-pi-harness doctor --security
+ver=0.1.0
+curl -fsSL -O "https://github.com/DennisvDijk/pi-harness/releases/download/v${ver}/pi-harness-${ver}.tar.gz"
+curl -fsSL -O "https://github.com/DennisvDijk/pi-harness/releases/download/v${ver}/SHA256SUMS"
+sha256sum -c SHA256SUMS
+tar -xzf "pi-harness-${ver}.tar.gz"
+cd "pi-harness-${ver}"
+./install.sh --profile work --sandbox srt --prefix ~/.local --from-release "$ver"
 ```
 
-`mise install` reads `mise.toml` (the same pins as `versions.env`). herdr is listed there as a lazy tool and is not installed until you run it. Without mise, skip that line: `./install.sh` downloads the pinned, checksummed tools itself. `--use-mise` forces mise; `--no-deps` skips tools. `pi-harness setup work` asks for the LiteLLM URL, model names, and company git host, stores the API key in the keychain item `pi-work-litellm` (never on disk), and can turn on the corporate CA without disabling TLS.
+`mise use -g github:DennisvDijk/pi-harness@0.1.0` tracks that release in mise when the GitHub backend can take the tarball. The commands above are the install `pi-harness update` repeats: download, check `SHA256SUMS`, run `install.sh`. On macOS, `shasum -a 256 -c SHA256SUMS` is the same check.
 
-`pi-harness doctor --fix` repairs a missing tool, an old `pi` earlier on `PATH`, a missing `versions.env`, TLS verification, and a shell rc that does not source `env.sh`. It asks first unless you pass `--yes`. `pi-harness update` fast-forwards the clone recorded at install time, re-runs that install, then `doctor --security`. It refuses a dirty tree or a non-fast-forward pull.
+## Daily commands
 
-Behind a corporate proxy, export `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS` before `mise install` / `./install.sh`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+| Command | What it does |
+|---|---|
+| `just doctor` | `pi-harness doctor` |
+| `just doctor --security` | doctor plus `test/security.sh` |
+| `just fix` | `pi-harness doctor --fix` (asks first; `just fix --yes` does not) |
+| `just update` | fast-forward `main`, or the latest release if this install came from a tarball |
+| `just update --to v0.1.0` | that tag |
+| `just status` | version, profile, receipt |
+| `just uninstall work` | print the plan |
+| `just uninstall work --yes` | delete what this install recorded |
+| `pi-harness --version` | `v0.1.0` |
 
-Local VM on the work Mac, only if IT allows Virtualization.framework. This is not Docker Desktop. Homebrew has to be installed already; `install.sh` then installs Colima and Docker and records them for uninstall.
-
-```bash
-./install.sh --profile work --sandbox colima --prefix ~/.local
-source ~/.pi/profiles/work/env.sh
-pi-harness shed up
-```
-
-### Personal shed
-
-```bash
-./install.sh --profile shed --sandbox container --prefix ~/.local
-source ~/.pi/profiles/shed/env.sh
-```
-
-Tailscale, herdr (or tmux), and mosh are described in [docs/shed.md](docs/shed.md). Do not put work repos on this machine.
-
-## Uninstall
-
-From a checkout (this works even when `~/.local/bin/pi-harness` is an older copy):
-
-```bash
-./install.sh --uninstall --profile work --prefix ~/.local
-./install.sh --uninstall --profile work --prefix ~/.local --yes
-```
-
-The first command prints the plan. Nothing is deleted until `--yes`. Sessions stay unless you pass `--purge-sessions` (or answer the prompt on a terminal). The keychain item `pi-work-litellm` stays unless you pass `--purge-secrets`.
-
-`~/.pi/harness`, `<prefix>/bin/pi-harness`, and `~/.local/state/pi-harness` are removed only when no other profile is installed. `--all` removes every profile and those shared files. `~/.pi/backup-harness-*` is kept. `--restore` copies back files that install replaced, using the backup recorded for that profile.
-
-The pinned `pi` in the prefix, and any srt, scanner, Node, or Python that this `install.sh` installed, are removed only when install.sh recorded that it installed them, and only together with the shared files. A git, jq, or shellcheck you already had is left alone.
-
-Once this version is what `pi-harness` runs, the same flags work without the checkout:
-
-```bash
-pi-harness uninstall --profile work --prefix ~/.local --yes
-```
-
-Nix/home-manager: remove `programs.pi-harness` from your configuration and run `home-manager switch`. `pi-harness uninstall` prints that and does not change the Nix store.
-
-## How it works
-
-```
-pi
- +-- bash ---------> srt or bwrap or the container
- +-- vcs_* / mr_open -> host git, gh, or glab (fixed argv)
- +-- before settle -> quality-gate.sh (state outside the repo)
- +-- delegate -----> pi --no-extensions -e trust (clean env)
-
-container:  agent --> gateway (adds the key) --> squid --> model host
-```
-
-Gates live in `core/`. `agent_before_settle` runs `core/quality-gate.sh`. Exit 2 sends the failure back to the model and the run continues. After five failures the gate stops blocking and says the work is not done.
-
-`.pi/gate-waiver` does nothing until a person confirms it. Work, the shed, and the container set `PI_GATE_WAIVER=off`, which ignores the file.
-
-Reviewers are separate `pi` processes: `--no-extensions`, only the trust extension, no skills, no `AGENTS.md`, and an environment without tokens or `SSH_AUTH_SOCK`. The adversary runs in a throwaway worktree.
-
-`git push`, `git fetch`, `git clone`, `gh`, and `glab` are rejected in bash. The tools are `vcs_push`, `vcs_fetch`, `vcs_clone`, and `mr_open`. Push is limited to a branch prefix (`agent/` unless you change it), never force, never `main`.
-
-In the container profile the agent has no key file. `container/gateway/inject.py` is the only process that reads the secret. Its allowlist is squid. IP-literal targets are denied before any allow rule.
-
-Sandbox backends are listed in [docs/sandbox.md](docs/sandbox.md).
+`./install.sh` still works if you do not have `just`. `--no-deps` skips tools. `--use-mise` forces `mise install`.
 
 ## Security
 
-Threats, controls, and what is still open are in [docs/threat-model.md](docs/threat-model.md). `pi-harness doctor --security` reruns `test/security.sh`.
+The host runs the gates. Bash cannot push, fetch, or clone; `vcs_push` and the other typed tools can, on a fixed argv, and only onto an `agent/` branch. Reviewers are a second `pi` with a clean environment. Attestations are signed gate records. Details are in [docs/threat-model.md](docs/threat-model.md) and [docs/philosophy.md](docs/philosophy.md).
 
-Checked in CI:
+`pi-harness doctor --security` reruns `test/security.sh`. CI runs that suite. It does not build the container image, start Colima, or call a live model.
 
-- destructive bash, secret reads, keychain and `az account get-access-token` blocked
-- unconfirmed waiver ignored; `PI_GATE_WAIVER=off` still fails the gate
-- gate state inside the repo refused
-- home models rejected by the work profile, and the reverse
-- delegate environment drops tokens, the SSH agent, and the attest key
-- attestation verifies, and a tampered file does not
-- bubblewrap can write the repo, cannot use the network (skipped when user namespaces are unavailable)
+## Troubleshooting
 
-Not run yet:
+`PI_VERSION: unbound variable` from `~/.local/bin/pi-harness` means that copy still thinks the repo root is `~/.local`, so it never read `versions.env`. Re-run `./install.sh --profile work --sandbox srt --prefix ~/.local` from this checkout or from a verified release tarball. The current script looks in `~/.pi/harness`.
 
-- a built container image, or squid actually proxying a request
-- Colima, Apple `container`, Docker Sandboxes, OpenShell
-- a corporate proxy or TLS-inspection CA
-- Tailscale
-- a live model, including `pass^k` (see [evals/README.md](evals/README.md))
+Corporate TLS inspection: set `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS` before `mise install` or `./install.sh`. `pi-harness setup work` can write `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. `just fix` removes that line if it is in the work `env.sh`.
 
-Details and the leaderboard correction are in [docs/verification.md](docs/verification.md).
+An older `pi` earlier on `PATH` fails the pin check. `just fix` installs Pi 1.8.0 into the prefix. `~/.pi/profiles/<profile>/env.sh` puts that `bin` first. Source it, or let `just fix` add the source line to `~/.bashrc`.
 
-## Configuration
+## Versioning
 
-| File | What it is |
-|---|---|
-| `profiles/<name>/profile.json` | Sandbox, waiver, model policy, remotes |
-| `profiles/<name>/models.json` | Providers. `REPLACE-` hosts are yours to fill in |
-| `profiles/<name>/sandbox.json` | Domain allowlist for `srt`. `unsandboxedCommands` is ignored unless `PI_TRUST_UNSANDBOXED_OPT_IN=1` |
-| `profiles/work/proxy.env.example` | Corporate CA and proxy variables |
-| `versions.env` | Pi, pi-lsp, sandbox-runtime, gitleaks pins |
-| `~/.pi/profiles/<name>/env.sh` | Written by `install.sh`. Source it. |
+`VERSION` is the harness semver. `pi-harness --version` and `doctor` print it. `install.sh` records it. `just release 0.1.1` bumps `VERSION` and `CHANGELOG.md`, commits, and pushes an annotated tag. [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the tests, builds `pi-harness-<version>.tar.gz` and `SHA256SUMS`, attests the files, and publishes the GitHub release. Notes are the matching section of `CHANGELOG.md`.
 
-Also: `./install.sh --project DIR` adds `AGENTS.md` and `.pi/gates.sh` to a repo. `./install.sh --workspace DIR` creates the filesystem-first workspace from `workspace-template/`.
-
-`PI_ATTEST_KEY` is an SSH private key outside the repo. `core/attest.sh` signs the gate record. `core/verify-attest.sh` checks it. Work and shed set `PI_ATTEST_REQUIRED=1`.
-
-## Layout
-
-```
-agent/          trust extension, skills, reviewer agents
-core/           guard, gates, attestation, vcs policy
-profiles/       home, work, shed
-container/      image, compose, squid, key gateway
-sandbox/        bubblewrap runner, Colima helper
-nix/            package and home-manager module
-evals/          seeded bugs, no model call
-docs/           threat model, ADRs, design, research
-```
-
-## Testing
+## Development
 
 ```bash
 npm ci --ignore-scripts
-bash selftest.sh ./core
-bash evals/run.sh
-bash bin/pi-harness doctor --repo
+just lint
+just test
 ```
 
-That is what [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs.
+`just test` is what CI runs after `just --list`.
 
 ## Docs
 
+- [Philosophy](docs/philosophy.md)
 - [Threat model](docs/threat-model.md)
 - [Sandbox backends](docs/sandbox.md)
 - [Work profile](docs/work.md)

@@ -33,13 +33,14 @@ mkdir -p "$HOME"
 PREFIX="$HOME/.local"
 NODE_BIN="$(dirname "$(command -v node)")"
 NPM_BIN="$(dirname "$(command -v npm)")"
-export PATH="$TMP/old/bin:$NODE_BIN:$NPM_BIN:/usr/bin:/bin"
+JUST_DIR="$(dirname "$(command -v just)")"
+export PATH="$TMP/old/bin:$NODE_BIN:$NPM_BIN:$JUST_DIR:/usr/bin:/bin"
 unset HARNESS_SHARE HARNESS_CORE_DIR PI_VERSION PI_PROFILE PI_CODING_AGENT_DIR PI_PROFILE_FILE || true
 for tool in git jq python3; do
   command -v "$tool" >/dev/null
 done
 
-bash "$ROOT/install.sh" --profile work --sandbox srt --prefix "$PREFIX"
+just --justfile "$ROOT/justfile" install work sandbox=srt prefix="$PREFIX"
 # shellcheck disable=SC1091
 source "$HOME/.pi/profiles/work/env.sh"
 command -v pi-harness >/dev/null

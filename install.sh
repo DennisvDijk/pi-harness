@@ -31,6 +31,7 @@ NO_DEPS=0
 USE_MISE=0
 export USE_MISE
 INSTALL_USE_MISE=0
+FROM_RELEASE=""
 PI_INSTALLED_THIS_RUN=0
 
 while [ $# -gt 0 ]; do
@@ -49,6 +50,7 @@ while [ $# -gt 0 ]; do
     --restore) RESTORE=1 ;;
     --no-deps) NO_DEPS=1 ;;
     --use-mise) USE_MISE=1 ;;
+    --from-release) FROM_RELEASE="${2:?--from-release needs a version}"; shift ;;
     -h|--help)
       cat <<EOF
 usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local] [--no-deps] [--use-mise]
@@ -272,6 +274,7 @@ replace_dir "$SRC/profiles" "$HARNESS_DIR/profiles"
 replace_dir "$SRC/sandbox" "$HARNESS_DIR/sandbox"
 run cp "$SRC/selftest.sh" "$HARNESS_DIR/selftest.sh"
 run cp "$SRC/versions.env" "$HARNESS_DIR/versions.env"
+run cp "$SRC/VERSION" "$HARNESS_DIR/VERSION"
 run mkdir -p "$PREFIX/bin"
 run cp "$SRC/bin/pi-harness" "$PREFIX/bin/pi-harness"
 run chmod +x "$PREFIX/bin/pi-harness"
@@ -397,7 +400,14 @@ EOF
     printf 'PI_INSTALLED_BY_US=%s\n' "$pi_flag"
     printf 'PI_VERSION=%q\n' "${PI_VERSION:-}"
     printf 'STATE_DIR=%q\n' "$HOME/.local/state/pi-harness"
-    printf 'CLONE_PATH=%q\n' "$SRC"
+    if [ -n "$FROM_RELEASE" ]; then
+      printf 'INSTALL_SOURCE=%q\n' release
+      printf 'RELEASE_VERSION=%q\n' "$FROM_RELEASE"
+    else
+      printf 'INSTALL_SOURCE=%q\n' git
+      printf 'CLONE_PATH=%q\n' "$SRC"
+    fi
+    printf 'HARNESS_VERSION=%q\n' "$(tr -d '[:space:]' <"$SRC/VERSION")"
     printf 'INSTALL_PROFILE=%q\n' "$PROFILE"
     printf 'INSTALL_SANDBOX=%q\n' "${SANDBOX:-srt}"
     printf 'INSTALL_PREFIX=%q\n' "$prefix_abs"

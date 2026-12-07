@@ -33,6 +33,7 @@ in {
       pkgs.gitleaks
       pkgs.semgrep
       pkgs.openssh
+      pkgs.just
     ]
     ++ lib.optionals (cfg.sandbox == "srt" || cfg.sandbox == "bwrap") (
       lib.optional pkgs.stdenv.isLinux pkgs.bubblewrap

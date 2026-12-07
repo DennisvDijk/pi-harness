@@ -3,41 +3,30 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
       - name: system packages
         run: sudo apt-get update && sudo apt-get install -y jq python3-pytest shellcheck bubblewrap
+      - name: install pinned just
+        run: |
+          set -euo pipefail
+          . ./versions.env
+          ver="$JUST_VERSION"
+          sum="$JUST_SHA256_LINUX_X64"
+          curl -fsSL -o /tmp/just.tgz "https://github.com/casey/just/releases/download/${ver}/just-${ver}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${sum}  /tmp/just.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/just.tgz -C /usr/local/bin just
       - name: install pinned Pi without lifecycle scripts
         run: npm ci --ignore-scripts
-      - name: selftest
-        run: |
-          export PATH="$PWD/node_modules/.bin:$PATH"
-          export PI_PKG_DIR="$PWD/node_modules/@earendil-works/pi-coding-agent"
-          bash selftest.sh ./core
-      - name: evals
-        run: bash evals/run.sh
-      - name: doctor
-        run: |
-          export PATH="$PWD/node_modules/.bin:$PATH"
-          bash bin/pi-harness doctor --repo
-      - name: prefix install doctor
-        run: bash test/prefix-install.sh
-      - name: prefix uninstall
-        run: bash test/uninstall.sh
-      - name: versions sync
-        run: bash test/versions-sync.sh
-      - name: setup wizard
-        run: bash test/setup-work.sh
-      - name: doctor fix
-        run: bash test/doctor-fix.sh
-      - name: update
-        run: bash test/update.sh
-      - name: shellcheck
-        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh test/uninstall.sh test/versions-sync.sh test/setup-work.sh test/doctor-fix.sh test/update.sh evals/run.sh
+      - name: just --list
+        run: just --list
+      - name: just test
+        run: just test

@@ -1,14 +1,17 @@
 { stdenvNoCC, bash }:
+let
+  harnessVersion = builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ../VERSION);
+in
 stdenvNoCC.mkDerivation {
   pname = "pi-harness";
-  version = "0.1.0";
+  version = harnessVersion;
   src = ./..;
   nativeBuildInputs = [ bash ];
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin $out/share/pi-harness
     cp -a agent core profiles sandbox container workspace-template project-template \
-      docs bin harness test selftest.sh install.sh versions.env evals deploy \
+      docs bin harness test selftest.sh install.sh versions.env VERSION evals deploy \
       $out/share/pi-harness/
     chmod -R a+rX $out/share/pi-harness
     cat > $out/bin/pi-harness <<EOF
