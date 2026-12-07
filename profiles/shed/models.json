@@ -1,13 +1,13 @@
 {
   "$schema": "https://pi.dev/schemas/models.schema.json",
   "providers": {
-    "spark": {
-      "name": "DGX Spark vLLM",
-      "baseUrl": "http://REPLACE-dgx-spark:8000/v1",
+    "home-inference": {
+      "name": "Home inference server (vLLM)",
+      "baseUrl": "http://home-inference:8000/v1",
       "api": "openai-completions",
       "apiKey": "local",
       "models": [
-        { "id": "REPLACE-spark-model", "name": "Spark model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
+        { "id": "REPLACE-home-inference-model", "name": "Home inference model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
       ]
     },
     "anthropic": {

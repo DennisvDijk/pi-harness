@@ -20,7 +20,7 @@ done
 bash "$CORE/profile-policy.sh" models "$ROOT/profiles/home/profile.json" "$ROOT/profiles/work/models.json" >"$T/pol.out" 2>&1 \
   && bad "home profile accepted work models" || ok "home profile rejects company LiteLLM models"
 bash "$CORE/profile-policy.sh" models "$ROOT/profiles/work/profile.json" "$ROOT/profiles/home/models.json" >"$T/pol.out" 2>&1 \
-  && bad "work profile accepted personal models" || ok "work profile rejects Spark and direct provider models"
+  && bad "work profile accepted personal models" || ok "work profile rejects the home inference server and direct provider models"
 bash "$CORE/profile-policy.sh" remote "$ROOT/profiles/work/profile.json" "git@github.com:someone/repo.git" >"$T/pol.out" 2>&1 \
   && bad "work profile allowed github" || ok "work profile denies github.com remotes"
 python3 - <<PY && ok "unsandboxedCommands empty in every shipped sandbox.json" || bad "unsandboxedCommands"
@@ -137,9 +137,9 @@ python3 - <<PY && ok "inject gateway routes prefixes and keeps the default path"
 import importlib.util
 spec = importlib.util.spec_from_file_location("inject", "$ROOT/container/gateway/inject.py")
 mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-routes = [("/spark", "http://spark:8000", ""), ("/company", "https://litellm.internal", "")]
-url, _ = mod.resolve("/spark/v1/chat/completions", routes, ("http://default:9", ""))
-assert url == "http://spark:8000/v1/chat/completions", url
+routes = [("/home-inference", "http://home-inference:8000", ""), ("/company", "https://litellm.internal", "")]
+url, _ = mod.resolve("/home-inference/v1/chat/completions", routes, ("http://default:9", ""))
+assert url == "http://home-inference:8000/v1/chat/completions", url
 url, _ = mod.resolve("/v1/chat/completions", routes, ("http://allowed.test:8000", ""))
 assert url == "http://allowed.test:8000/v1/chat/completions", url
 PY

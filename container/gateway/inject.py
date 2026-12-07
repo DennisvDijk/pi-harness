@@ -2,7 +2,7 @@
 """Host-side model broker. The agent talks to this process and never sees the key.
 
 Routes (first match):
-  /spark/...      -> $SPARK_UPSTREAM      key $SPARK_KEY_FILE
+  /home-inference/... -> $HOME_INFERENCE_UPSTREAM  key $HOME_INFERENCE_KEY_FILE
   /anthropic/...  -> $ANTHROPIC_UPSTREAM  key $ANTHROPIC_KEY_FILE
   /openai/...     -> $OPENAI_UPSTREAM     key $OPENAI_KEY_FILE
   /company/...    -> $COMPANY_UPSTREAM    key $COMPANY_KEY_FILE
@@ -31,7 +31,7 @@ def load_key(path: str | None) -> str:
 
 def routes_from_env():
     spec = [
-        ("/spark", "SPARK_UPSTREAM", "SPARK_KEY_FILE"),
+        ("/home-inference", "HOME_INFERENCE_UPSTREAM", "HOME_INFERENCE_KEY_FILE"),
         ("/anthropic", "ANTHROPIC_UPSTREAM", "ANTHROPIC_KEY_FILE"),
         ("/openai", "OPENAI_UPSTREAM", "OPENAI_KEY_FILE"),
         ("/company", "COMPANY_UPSTREAM", "COMPANY_KEY_FILE"),

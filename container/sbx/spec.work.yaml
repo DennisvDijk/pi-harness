@@ -1,4 +1,4 @@
-# Work kit: company LiteLLM only. No Spark, no direct Anthropic/OpenAI.
+# Work kit: company LiteLLM only. No home inference server, no direct Anthropic/OpenAI.
 #   sbx run --clone --kit container/sbx --network-policy ... 
 schemaVersion: "1"
 kind: agent

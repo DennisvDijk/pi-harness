@@ -1,5 +1,5 @@
 {
-  "allowedDomains": ["api.anthropic.com", "api.openai.com", "REPLACE-dgx-spark"],
+  "allowedDomains": ["api.anthropic.com", "api.openai.com", "home-inference"],
   "unsandboxedCommands": [],
   "extraWritablePaths": ["~/.cache", "~/.npm"]
 }

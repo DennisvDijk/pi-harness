@@ -1,0 +1,17 @@
+# OpenShell provider profile: vLLM on a home inference server.
+# vLLM needs no key. Bind it to the private network only: it has no authentication.
+id: home-inference-vllm
+display_name: Home inference server (vLLM)
+description: Local OpenAI-compatible inference
+category: inference
+inference_capable: true
+credentials: []
+endpoints:
+  - host: home-inference                 # or host.openshell.internal when vLLM runs on the gateway host
+    port: 8000
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/local/bin/node                  # Pi
+  - /usr/bin/python3*                    # tools/search/fts embeddings

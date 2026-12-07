@@ -1,6 +1,6 @@
 # Docker Sandboxes agent kit for the Pi harness (sbx). Validate and run:
 #   sbx kit validate container/sbx/
-# Personal kit (Spark + direct provider APIs). Work uses spec.work.yaml.
+# Personal kit (home inference server + direct provider APIs). Work uses spec.work.yaml.
 #   cd <worktree> && sbx run --clone --kit container/sbx pi-harness
 # The host proxy injects the provider key. The sandbox only sees a placeholder.
 schemaVersion: "1"
@@ -17,4 +17,4 @@ network:
   allowedDomains:
     - "api.anthropic.com:443"
     - "api.openai.com:443"
-    - "REPLACE-dgx-spark:8000"
+    - "home-inference:8000"

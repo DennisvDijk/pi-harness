@@ -4,11 +4,11 @@
   "shed": "personal",
   "companyGateway": false,
   "localModels": true,
-  "spark": true,
+  "homeInference": true,
   "gateWaiver": "off",
   "attest": "required",
   "telemetry": "off",
-  "providers": ["spark", "anthropic", "openai"],
+  "providers": ["home-inference", "anthropic", "openai"],
   "modelPolicy": {
     "forbidHostSubstrings": ["REPLACE-litellm.example.internal", "openai.azure.com", "cognitiveservices.azure.com"],
     "forbidKeychainServices": ["pi-work-"]

@@ -15,7 +15,7 @@ query, so it is never stale; delete it any time. The files stay the source of tr
 Superseded entries are skipped unless --all-status.
 
 Embeddings (phase 3), configured by the human through the environment, not by the agent:
-  SEARCH_EMBED_URL        OpenAI-compatible base URL, e.g. https://litellm.example/v1 or http://spark:8000/v1
+  SEARCH_EMBED_URL        OpenAI-compatible base URL, e.g. https://litellm.example/v1 or http://home-inference:8000/v1
   SEARCH_EMBED_MODEL      embedding model name at that endpoint
   SEARCH_EMBED_KEY_FILE   optional file holding the API key (e.g. /run/secrets/litellm_key)
   SEARCH_MIN_SIMILARITY   cosine threshold for a vector hit (default 0.2)

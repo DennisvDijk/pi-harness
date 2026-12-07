@@ -1,13 +1,13 @@
 {
   "$schema": "https://pi.dev/schemas/models.schema.json",
   "providers": {
-    "spark": {
-      "name": "DGX Spark via the inject gateway",
-      "baseUrl": "http://gateway:8080/spark/v1",
+    "home-inference": {
+      "name": "Home inference server via the inject gateway",
+      "baseUrl": "http://gateway:8080/home-inference/v1",
       "api": "openai-completions",
       "apiKey": "injected",
       "models": [
-        { "id": "REPLACE-spark-model", "name": "Spark model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
+        { "id": "REPLACE-home-inference-model", "name": "Home inference model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
       ]
     },
     "anthropic": {

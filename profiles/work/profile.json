@@ -5,14 +5,14 @@
   "shed": "local-mac",
   "companyGateway": true,
   "localModels": false,
-  "spark": false,
+  "homeInference": false,
   "gateWaiver": "off",
   "attest": "required",
   "telemetry": "off",
   "providers": ["company-litellm"],
   "modelPolicy": {
     "requireHostSubstrings": ["REPLACE-litellm.example.internal"],
-    "forbidHostSubstrings": ["api.anthropic.com", "api.openai.com", "REPLACE-dgx-spark", "localhost", "127.0.0.1"],
+    "forbidHostSubstrings": ["api.anthropic.com", "api.openai.com", "home-inference", "localhost", "127.0.0.1"],
     "forbidKeychainServices": ["pi-home-"]
   },
   "allowedRemoteSubstrings": ["REPLACE-gitlab.example.internal"],

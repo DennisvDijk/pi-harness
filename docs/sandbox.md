@@ -10,7 +10,7 @@
 | `colima` | One Lima VM (vz, Rosetta) and a compose project per worktree | Work shed, when IT allows a VM | Homebrew usually wants an admin the first time | Same squid profile | Not a microVM per agent. No Docker Desktop. |
 | Apple `container` | A lightweight VM per container (macOS 26, Apple silicon, Apache-2.0) | Optional stronger work shed | The signed installer writes `/usr/local` | You point the VM at a host squid; there is no Compose | Best per-agent VM on a new Mac. Not the default, because of the OS and admin requirements. |
 | `sbx` | Docker Sandboxes, microVM, `--clone` | Personal Mac if you accept a Docker account | No Docker Desktop | Kit allowlist in `container/sbx/spec.yaml` | `spec.work.yaml` is company LiteLLM only. Personal spec has no company host. |
-| `openshell` | NVIDIA OpenShell, Landlock | Spark / lab | NVIDIA stack | Per-binary policy | Personal `run.sh` attaches Spark only. `PI_PROFILE=work` attaches the company provider instead. |
+| `openshell` | NVIDIA OpenShell, Landlock | Home lab | The OpenShell stack | Per-binary policy | Personal `run.sh` attaches the home inference server only. `PI_PROFILE=work` attaches the company provider instead. |
 | Tart | Full Virtualization.framework VM | Not the default | `brew` | You build it | The openai/tart repo is not under an OSI license we are willing to depend on. Documented so it is a conscious choice. |
 
 `unsandboxedCommands` in `sandbox.json` is ignored unless `PI_TRUST_UNSANDBOXED_OPT_IN=1`.
