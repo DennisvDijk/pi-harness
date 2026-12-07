@@ -12,18 +12,17 @@ PREFIX="$HOME/.local"
 PATH="$(dirname "$(command -v node)"):$(dirname "$(command -v npm)"):$(dirname "$(command -v git)"):/usr/bin:/bin"
 export PATH
 
-# Divergence fixture: pull --ff-only must fail before install.sh runs.
+# Divergence fixture: a tiny repo, not the shallow CI checkout.
 bare="$TMP/bare.git"
-git init --bare "$bare" >/dev/null
-git clone --quiet "$ROOT" "$TMP/seed"
-git -C "$TMP/seed" remote set-url origin "$bare"
-git -C "$TMP/seed" checkout -B main
+git init -q -b main --bare "$bare"
+git init -q -b main "$TMP/seed"
+git -C "$TMP/seed" commit -q --allow-empty -m base
+git -C "$TMP/seed" remote add origin "$bare"
+git -C "$TMP/seed" push -q -u origin main
+git clone -q "$bare" "$TMP/diverged"
+git -C "$TMP/seed" commit -q --allow-empty -m "remote-only"
 git -C "$TMP/seed" push -q origin main
-git --git-dir="$bare" symbolic-ref HEAD refs/heads/main
-git clone --quiet "$bare" "$TMP/diverged"
-git -C "$TMP/seed" commit --quiet --allow-empty -m "remote-only"
-git -C "$TMP/seed" push -q origin main
-git -C "$TMP/diverged" commit --quiet --allow-empty -m "local-only"
+git -C "$TMP/diverged" commit -q --allow-empty -m "local-only"
 # Point the receipt at this clone without a full harness install.
 mkdir -p "$HOME/.pi/harness"
 cat >"$HOME/.pi/harness/installed-by-us.env" <<EOF
@@ -41,15 +40,17 @@ set -e
 printf '%s\n' "$out" | grep -q 'not a fast-forward'
 test ! -x "$PREFIX/bin/pi-harness"
 
-# Dirty tree on a real install.
-git clone --quiet "$ROOT" "$TMP/clone"
-# The clone is the committed tree. Overlay the working copy so this test covers
-# the scripts in this checkout, then commit that so update's ff-only pull is clean.
-tar --exclude .git -C "$ROOT" -cf - . | tar -C "$TMP/clone" -xf -
-if [ -n "$(git -C "$TMP/clone" status --porcelain)" ]; then
-  git -C "$TMP/clone" add -A
-  git -C "$TMP/clone" commit -q -m "worktree under test"
-fi
+# Clean clone of this tree, with its own remote so a shallow CI checkout is not the upstream.
+work_bare="$TMP/work.git"
+git init -q -b main --bare "$work_bare"
+mkdir -p "$TMP/src"
+tar --exclude .git -C "$ROOT" -cf - . | tar -C "$TMP/src" -xf -
+git -C "$TMP/src" init -q -b main
+git -C "$TMP/src" add -A
+git -C "$TMP/src" commit -q -m "harness"
+git -C "$TMP/src" remote add origin "$work_bare"
+git -C "$TMP/src" push -q -u origin main
+git clone -q "$work_bare" "$TMP/clone"
 bash "$TMP/clone/install.sh" --profile work --sandbox srt --prefix "$PREFIX" --no-deps
 printf '\n' >>"$TMP/clone/README.md"
 set +e
