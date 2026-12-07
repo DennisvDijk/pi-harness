@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the pi-harness image in an NVIDIA OpenShell sandbox. Based on the OpenShell docs (policy
-# schema v1, provider profiles) and NVIDIA's Pi + vLLM playbook. Not executed in the bundle's CI:
+# schema v1 and provider profiles). Not executed in CI:
 # run `openshell profile lint` and inspect `openshell policy get <name> --full` on first use.
 #
 #   LITELLM_API_KEY=... WORKSPACE=~/pi-workspace bash container/openshell/run.sh
@@ -10,8 +10,8 @@ NAME="${SANDBOX_NAME:-pi-ws}"
 WORKSPACE="${WORKSPACE:?set WORKSPACE to your workspace repo}"
 IMAGE="${IMAGE:-pi-harness:1.8.0}"
 
-# Personal shed: home inference server only. Company LiteLLM is a work-profile provider and is not attached here.
-# PI_PROFILE=work attaches litellm-gateway instead, and does not attach home inference server.
+# Personal shed: the home inference server only. Company LiteLLM is a work-profile provider and is not attached here.
+# PI_PROFILE=work attaches litellm-gateway instead, and does not attach the home server.
 PROFILE="${PI_PROFILE:-home}"
 if [ "$PROFILE" = "work" ]; then
   openshell profile lint -f "$HERE/litellm-gateway.yaml"

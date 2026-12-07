@@ -31,14 +31,14 @@ We do not claim a defence against a kernel exploit in the host, or against a per
 
 ## Personal (home and shed)
 
-- Models are home inference server vLLM and/or `api.anthropic.com` / `api.openai.com`. Company LiteLLM hosts are a policy violation (`profiles/home`, `profiles/shed`).
+- Models are a home vLLM server and/or `api.anthropic.com` / `api.openai.com`. Company LiteLLM hosts are a policy violation (`profiles/home`, `profiles/shed`).
 - The shed is reachable through Tailscale only. Do not advertise subnet routes. Tag the node `tag:pi-shed`. SSH via Tailscale SSH, `AllowAgentForwarding no`. No public port.
 - Lateral movement: the container network is internal except through squid. The host is still on the LAN. Do not mount the NAS into the agent container. Do not run work repos here.
 - herdr and mosh keep sessions. They are not an auth boundary. Tailscale ACLs are.
 
 ## Work
 
-- The only model provider is the company LiteLLM gateway. home inference server, `api.anthropic.com` and `api.openai.com` are forbidden by `profiles/work/profile.json`. Doctor fails the install if `models.json` disagrees.
+- The only model provider is the company LiteLLM gateway. The home inference server, `api.anthropic.com` and `api.openai.com` are forbidden by `profiles/work/profile.json`. Doctor fails the install if `models.json` disagrees.
 - Work data stays on the work Mac. There is no Azure VM, Dev Box, or Codespaces path in this repo.
 - The shed, if you turn it on, is Colima on that Mac (or Apple `container` on macOS 26). The corporate proxy and CA are configured with `NODE_USE_SYSTEM_CA` or `NODE_EXTRA_CA_CERTS`. Squid can chain to the corporate proxy via `container/egress/conf.d/`.
 - GitHub.com and gitlab.com are denied remotes until you replace that list with the company host you actually use. A placeholder `REPLACE-` entry does not silently allow a company remote; configure it.

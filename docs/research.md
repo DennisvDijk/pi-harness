@@ -15,13 +15,13 @@ Status: **alleen onderzoek**. Er is geen repo aangemaakt, niemand benaderd, en d
    (b) in het container-profiel is de LiteLLM-key een bestand dat de agent zelf kan lezen;
    (c) de egress-allowlist is domeingebaseerd en breed (github.com, .githubusercontent.com, pypi, npm), dus een bruikbaar exfiltratiekanaal en alleen te verfijnen met L7-regels (OpenShell) of een twee-fasen-netwerk;
    (d) `git push`, `gh`, `glab` draaien **buiten** de sandbox met jouw tokens, beschermd door ~15 regex-regels. Anthropic raadt voor dit soort acties **getypeerde tools** aan; dat verwijdert de hele klasse "optie-injectie". Zie §6 en §8.
-5. **Sandboxkeuze is per machine verschillend**, niet één antwoord. Aanbeveling: één `PI_SANDBOX=`-schakelaar met backends `srt` (Mac zonder admin, werk), `container` (Linux, squid-profiel dat je al hebt, optioneel met gVisor), `sbx` (Docker Sandboxes met `--clone`, personal Mac), `openshell` (home inference server/lab, L7-beleid), `microvm` (Nix: microvm.nix op Ubuntu/home inference server). Matrix in §5.
+5. **Sandboxkeuze is per machine verschillend**, niet één antwoord. Aanbeveling: één `PI_SANDBOX=`-schakelaar met backends `srt` (Mac zonder admin, werk), `container` (Linux, squid-profiel dat je al hebt, optioneel met gVisor), `sbx` (Docker Sandboxes met `--clone`, personal Mac), `openshell` (home lab, L7-beleid), `microvm` (Nix: microvm.nix op Ubuntu of de home inference server). Matrix in §5.
 6. **Docker Sandboxes (`sbx`) heeft Docker Desktop niet nodig** (docs). Voor werk: Docker Desktop is betaald boven 250 medewerkers of $10M omzet; Colima/Podman zijn gratis; OrbStack is betaald voor commercieel gebruik. Zie §7.4.
 7. **Installatie moet één commando zijn.** Voorstel: één repo met (a) een Nix-flake (`packages`, `homeManagerModules.default`, `devShells`, `checks`), (b) een `install.sh --profile home|work` voor niet-Nix, (c) een `pi-harness doctor`-commando. Profielen scheiden werk en privé via aparte `PI_CODING_AGENT_DIR`, aparte secrets en een remote-allowlist. Zie §7.
 8. **Werk-Mac (Entra, MDM, mogelijk geen admin, TLS-inspectie):** gebruik `srt` (Seatbelt, geen admin, geen Docker), `NODE_USE_SYSTEM_CA=1` of `NODE_EXTRA_CA_CERTS`, en modelauth via Pi's ingebouwde `azure`-provider (API-key) of Entra-tokens (community-extensies `pi-foundry-auth`, `pi-azure-foundry`, of een `az account get-access-token`-commando). Geen lokale modellen, geen home inference server in dat profiel. Zie §7.5 t/m §7.8.
 9. **Nieuwe richting met grootste vertrouwenswinst:** laat de **host-extensie** een ondertekende attestatie schrijven (commit-sha, gate-resultaten, reviewer-verdicts, hash van de config), buiten bereik van de agent, en laat CI die verifiëren. Nu is het evidence-rapport door de agent geschreven. Zie §8, P0-2.
 10. **Meten i.p.v. hopen:** het bord zelf toont dat dezelfde harness opnieuw draaien al 24% van de taken laat omslaan. Dus eigen evals met ≥3 pogingen, `pass^3` en kosten per opgeloste taak, plus seeded bugs voor `merge-ready`. Zie §4.9.
-11. **Lokaal op de home inference server:** verifieer eerst per model; de beste bronnen zijn derde partijen. `contextWindow` en `maxTokens` expliciet zetten (het bord vond harness-bugs door verkeerde defaults). Lokale modellen mangelen identifiers: laat gates en syntaxcheck dat vangen. Zie §4.8.
+11. **Lokaal op een home inference server:** verifieer eerst per model; de beste bronnen zijn derde partijen. `contextWindow` en `maxTokens` expliciet zetten (het bord vond harness-bugs door verkeerde defaults). Lokale modellen mangelen identifiers: laat gates en syntaxcheck dat vangen. Zie §4.8.
 12. **Niet gelezen:** je ontwerpdocument (`3fc15f…md`) is een privébestand van jou en mijn lees-tool weigerde het voor subagents. Ik heb de **bundel** wel volledig gelezen (README van 601 regels, die inhoudelijk het ontwerp lijkt te dekken, `core/`, `container/`, `trust/index.ts`, agents, settings). Claims uit het ontwerpdocument dat niet in de README staat heb ik dus niet kunnen toetsen. Laat de hoofdagent die tegen §2 houden.
 
 ---
@@ -150,17 +150,17 @@ Leeswijzer: **Aanbevolen** = wat ik zou kiezen voor jouw situatie. **Gevestigd**
 |---|---|---|---|---|
 | **Anthropic sandbox-runtime (`srt`)** | OS-proces: Seatbelt (macOS), bubblewrap (Linux), fs + domeinfilter via lokale proxy | Midden. Geen kernelgrens; netwerk via proxy. Geen admin nodig op macOS. Beta/research preview. | Werk-Mac, snelle lokale dev, jouw huidige default | Open source; in llm-agents.nix als `sandbox-runtime`. Op Ubuntu 24.04+ kan bwrap falen door `apparmor_restrict_unprivileged_userns` (bekend verschijnsel; **testen** op jouw box). Gedrag achter corporate proxy met TLS-inspectie: **niet geverifieerd**. |
 | **macOS Seatbelt rechtstreeks (`sandbox-exec`)** | OS | Midden-laag | idem | Apple heeft het gedeprecieerd maar het wordt nog gebruikt (srt, Codex). Eigen profielen schrijven is foutgevoelig; liever srt. |
-| **Landlock + seccomp + netns (OpenShell)** | OS + L7-proxy | Midden-hoog; per-pad en per-methode HTTP-beleid, credential-placeholders | home inference server/lab, Linux | NVIDIA, **CNCF Sandbox 9 nov 2026**; beleid verhuist naar Cedar; schema-churn. Kit voor Pi bestaat. |
-| **Docker/Podman container, gehard** (read-only rootfs, cap_drop ALL, no-new-privileges, internal netwerk + squid) | Container (gedeelde kernel) | Midden-hoog bij goede config | Ubuntu/home inference server, wat jij nu hebt | Jouw compose is hier goed. Voeg `--runtime=runsc` toe voor gVisor. |
+| **Landlock + seccomp + netns (OpenShell)** | OS + L7-proxy | Midden-hoog; per-pad en per-methode HTTP-beleid, credential-placeholders | Home lab, Linux | NVIDIA OpenShell, **CNCF Sandbox 9 nov 2026**; beleid verhuist naar Cedar; schema-churn. Kit voor Pi bestaat. |
+| **Docker/Podman container, gehard** (read-only rootfs, cap_drop ALL, no-new-privileges, internal netwerk + squid) | Container (gedeelde kernel) | Midden-hoog bij goede config | Ubuntu of de home inference server | Jouw compose is hier goed. Voeg `--runtime=runsc` toe voor gVisor. |
 | **gVisor (`runsc`)** | Userspace-kernel | Hoog tegen kernel-exploits; trager op syscall-zware workloads; geen GPU-passthrough in agent-container nodig | Linux-host (Ubuntu), cloud | Alternatief voor microVM op machines zonder KVM-geneuzel. |
 | **Docker Sandboxes (`sbx`)** | **microVM per sandbox**, eigen Docker-daemon, host-proxy met credential-injectie, `--clone` (werkt op een kopie van de repo) | Hoog | Personal Mac, Linux met KVM | Gratis CLI; géén Docker Desktop nodig; macOS 14+ Apple silicon via `brew install docker/tap/sbx` (Linux/Windows: controleer docs); account-login nodig. `--clone` **lost F2/hooks-probleem op**. `sbx --cloud` stuurt code naar Docker-cloud (alleen privé). |
-| **Firecracker/Kata/libkrun (E2B, microsandbox, microvm.nix)** | microVM | Hoog | Ubuntu/home inference server met KVM; Nix-gedreven | NixOS-microVM's passen bij jouw Nix-stijl, maar zijn de meeste eigen bouw. Beoordeel pas na P0/P1. |
+| **Firecracker/Kata/libkrun (E2B, microsandbox, microvm.nix)** | microVM | Hoog | Ubuntu of de home inference server, met KVM; Nix-gedreven | NixOS-microVM's passen bij jouw Nix-stijl, maar zijn de meeste eigen bouw. Beoordeel pas na P0/P1. |
 | **Apple `container`** | VM per container, macOS 26+ | Hoog | Mac op macOS 26+ | Nieuw (2025/26). Geen compose; egress-sidecar-patroon moet je zelf herbouwen. |
 | **Lima/Colima + Docker/Podman** | VM + container | Midden-hoog | Mac zonder Docker Desktop | Gratis; beheer door jou; op een MDM-Mac kan virtualisatie door beleid zijn geblokkeerd. |
 | **devcontainer (Anthropic referentie met iptables-firewall)** | Container | Midden | Team-standaardisatie | Standaard open netwerk; alleen veilig met jouw firewall. |
 | **Gondolin (Pi-docs)** | host-Pi, tools in QEMU-microVM | Midden-hoog | Alleen tools isoleren | Commando's erven host-env, dus secrets-hygiëne nodig. |
 | **Nix-wrappers (`nono`, `fence`, nixpak) uit llm-agents.nix** | bwrap-achtig | Midden | NixOS/home-manager | Declaratief; kwaliteit per project verschillend. |
-| **Volledige VM (Lima/Tart/UTM) / aparte machine** | VM | Hoogst | Onbeheerde nachtruns | home inference server als dedicated "agent host" is feitelijk dit. |
+| **Volledige VM (Lima/Tart/UTM) / aparte machine** | VM | Hoogst | Onbeheerde nachtruns | Een aparte always-on machine als agent host is feitelijk dit. |
 
 **Aanbeveling:** houd je gelaagdheid (host-extensie als policy-punt + sandbox eronder), maar maak de sandbox een **backend-keuze** (§5) en voeg `sbx --clone` en gVisor toe. De `trust`-extensie blijft de enige policy-bron.
 
@@ -198,17 +198,17 @@ Leeswijzer: **Aanbevolen** = wat ik zou kiezen voor jouw situatie. **Gevestigd**
   - `session_before_compact`-hook die structuur afdwingt (open taken, beslissingen, verifieerbare feiten, bestandslijst) i.p.v. vrije samenvatting.
   - Automatische reset: bij `ctx.getContextUsage()` > ~70% en afgeronde subtaak: schrijf handoff, `ctx.newSession()` met handoff als eerste bericht. Test op cache- en kwaliteitseffect met eigen evals.
   - Memory schrijven alleen via een tool die entries valideert (datum, bron, project); verwijderen van oud geheugen met TTL/"laatst bevestigd".
-  - **Zoeken op schaal (optioneel):** `qmd` (hybride BM25+vectoren+rerank, lokaal) of `sqlite-vec` i.p.v. cosine in Python; alleen nodig als je NAS-brede kennis wilt indexeren. Embeddings lokaal op de home inference server (bijv. een Qwen-embedding model) voor privé; **niet** voor werkkennis.
+  - **Zoeken op schaal (optioneel):** `qmd` (hybride BM25+vectoren+rerank, lokaal) of `sqlite-vec` i.p.v. cosine in Python; alleen nodig als je NAS-brede kennis wilt indexeren. Embeddings lokaal op de home inference server (bijv. een embeddingmodel) voor privé; **niet** voor werkkennis.
 - **Cachehygiëne:** model niet midden in sessie wisselen; tools niet dynamisch toevoegen/verwijderen (Anthropic, cache-prefix). Jouw `setActiveTools` in plan-mode breekt de cache bewust: acceptabel, maar meet het.
 
-### 4.8 Lokale modellen op de home inference server
+### 4.8 Lokale modellen op een home inference server
 
-- home inference server-feiten (local hardware, 128 GB unified, ~273 GB/s bandbreedte) maken **MoE-modellen met weinig actieve parameters** de sweet spot; dichte 27-30B-modellen zijn bandbreedtegebonden en traag. Bronnen zijn derde partijen (gpuwerk okt 2026, patriotconsulting sep 2026, NVIDIA-forums): behandel tokens/s-getallen als indicatie; meet zelf.
-- Je `models.example.json` noemt Qwen3.6-35B-A3B en -27B. Controleer of er inmiddels een nieuwere Qwen-generatie is (de bronnen noemen 3.8) en draai je eigen eval (§4.9) vóór je omschakelt.
-- **Serveren:** vLLM (container, NVFP4/AWQ), llama.cpp (router-modellen worden in Pi 1.8.0 in `/model` getoond), of SGLang. Zet `contextWindow`, `maxTokens` en `compat` expliciet. Gebruik een prefix-cache (vLLM `--enable-prefix-caching`).
+- Een eigen vLLM-server op het privénetwerk (vaak aarch64-linux) hoort bij het home-profiel, niet bij werk. Meet tokens/s zelf. Chip-specifieke cijfers horen niet in deze repo. Een MoE met weinig actieve parameters is vaak een betere fit dan een dicht model als de machine bandbreedte-gebonden is.
+- Zet `contextWindow`, `maxTokens` en `compat` expliciet. Het bord vond harness-bugs door verkeerde defaults.
+- **Serveren:** vLLM in een container, llama.cpp (router-modellen worden in Pi 1.8.0 in `/model` getoond), of SGLang. Gebruik een prefix-cache (vLLM `--enable-prefix-caching`).
 - **Bekend risico:** lokale modellen mangelen identifiers in edits; harnesses die verifiëren (typecheck, tests) winnen. Dat versterkt P1-gates (syntax+typecheck bij elke edit).
-- **Rolverdeling die werkt:** cloud-model als bouwer; lokaal model als verkenner/summarizer/embedding/secundaire reviewer; nooit werkcode of werkkennis naar de home inference server als dat tegen bedrijfsbeleid is (profielscheiding, §7.9).
-- Netwerk: home inference server-endpoint alleen via LiteLLM-gateway met virtual keys; mTLS of Tailscale ACL als extra laag.
+- **Rolverdeling die werkt:** cloud-model als bouwer; lokaal model als verkenner/summarizer/embedding/secundaire reviewer; nooit werkcode of werkkennis naar die machine (profielscheiding, §7.9).
+- Netwerk: het endpoint alleen op het privénetwerk (tailnet). Niet vanaf de werk-Mac.
 
 ### 4.9 Evals voor de harness zelf
 
@@ -232,7 +232,7 @@ Leeswijzer: **Aanbevolen** = wat ik zou kiezen voor jouw situatie. **Gevestigd**
 - **Gevestigd:** git worktrees per agent, eigen poort/DB-namen, `.worktreeinclude`-achtig bestand om `.env.example`/caches te kopiëren; planner/worker boven peer-swarm (Cursor: swarms lossen snelheid op, geen intelligentie). 
 - **Combineer met `sbx --clone`:** elke taak een eigen microVM met eigen kopie; geen worktree-collisions op host.
 - **Pi-specifiek:** `delegate` gebruikt al throwaway worktrees voor de adversary. Je README noemt worktrunk/herdr/cmux (door mij niet onderzocht). Houd één tool; `git worktree` + tmux is voldoende.
-- **Achtergrond/cloud-agents:** home inference server of Ubuntu-box als "agent host" met systemd-service die `pi -p`-taken uit een queue draait in het container- of OpenShell-profiel, resultaten als branch + attestatie. Voor werk: geen cloud-agents tenzij door IT goedgekeurd.
+- **Achtergrond/cloud-agents:** de home inference server of een Ubuntu-box als "agent host" met systemd-service die `pi -p`-taken uit een queue draait in het container- of OpenShell-profiel, resultaten als branch + attestatie. Voor werk: geen cloud-agents tenzij door IT goedgekeurd.
 
 ---
 
@@ -243,7 +243,7 @@ Leeswijzer: **Aanbevolen** = wat ik zou kiezen voor jouw situatie. **Gevestigd**
 | Personal Mac (admin) | `sbx` (`--clone`) | `srt`, Colima+container | Apple silicon + macOS 14+. Docker Desktop niet nodig. |
 | Mac mini (always-on) | `sbx` of `container` (Colima) | `srt` | Als agent-host voor lange runs. |
 | Ubuntu-box | `container` + gVisor | `srt` (bwrap + AppArmor-regel), microvm.nix | Controleer userns-beperking. |
-| home inference server | `openshell` of `container` | microvm.nix | Draait ook vLLM; agent in aparte container met eigen netwerk. NVIDIA-ondersteuning voor OpenShell. |
+| Home inference server | `openshell` of `container` | microvm.nix | Draait ook vLLM; agent in aparte container met eigen netwerk. OpenShell past hier als je Landlock en L7-egress wilt. |
 | NAS | geen agent | n.v.t. | Alleen opslag/kennisbank; geen code-uitvoering door agent. |
 | Werk-Mac | **`srt`** | `sbx` indien IT/MDM het toestaat en bedrijfsbeleid geen account-login bij Docker verbiedt | Zie §7.5. |
 
@@ -296,7 +296,7 @@ Eén flake, vier uitgangen. **Schets, niet getest**:
     home-manager.url = "github:nix-community/home-manager";
   };
   outputs = { self, nixpkgs, llm-agents, ... }: let
-    systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];   # home inference server = aarch64-linux
+    systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];   # aarch64-linux covers an ARM home server
     forAll = f: nixpkgs.lib.genAttrs systems (s: f nixpkgs.legacyPackages.${s} llm-agents.packages.${s});
   in {
     packages = forAll (pkgs: la: {
@@ -327,7 +327,7 @@ programs.pi-harness = {
 Wat de module doet:
 - Installeert de wrapper `pi-harness` (+ `pi` zelf) en zet per profiel `PI_CODING_AGENT_DIR=~/.pi/profiles/<profile>/agent` en `PI_CODING_AGENT_SESSION_DIR=~/.pi/profiles/<profile>/sessions`.
 - Zet `extensions/`, `skills/`, `agents/` als **symlinks naar de Nix-store** (read-only, dus door de agent niet te wijzigen). `settings.json` en `auth.json` blijven schrijfbaar in het profielmap (Pi schrijft er zelf in), met een `activation`-stap die jouw managed keys in `settings.json` merget (zoals je `install.sh` met jq doet).
-- Op de home inference server: vLLM/LiteLLM-containers als `systemd`-units (Nix beheert de host; vLLM zelf in container volgens NVIDIA-praktijk). Dit hoort in je bestaande Nix-config, niet in de harness-repo; de harness-repo levert alleen de `models.home.json`.
+- Op de home inference server: vLLM-containers als `systemd`-units (Nix beheert de host; vLLM zelf in een container). Dit hoort in je bestaande Nix-config, niet in de harness-repo; de harness-repo levert alleen de `models.home.json`.
 - Op Mac: `nix-darwin` voor `sbx` via brew-cask/tap (Homebrew in nix-darwin) of `docker-sbx` uit llm-agents.nix.
 - **Pi-versie:** pakket komt uit llm-agents.nix (daily updates, aarch64-darwin en aarch64-linux gedekt). Controleer welke Pi-versie het levert; pin via `flake.lock` en bump maandelijks.
 
@@ -424,7 +424,7 @@ Aandachtspunten:
   "memory": { "shared": false, "embeddings": "none" }
 }
 ```
-Verschillen t.o.v. `home`: geen home inference server/LiteLLM-lokale endpoints, geen NAS-mounts, geen embeddings-model lokaal (FTS5-only), geen cloud-sandbox, kleinere allowlist, `deniedRemotes` zodat privé-repo's niet vanuit werkprofiel bereikbaar zijn, en alle vrije-tekst-memory blijft op de werk-Mac (niet naar privé-NAS synchen).
+Verschillen t.o.v. `home`: geen home-inference- of lokale LiteLLM-endpoints, geen NAS-mounts, geen embeddings-model lokaal (FTS5-only), geen cloud-sandbox, kleinere allowlist, `deniedRemotes` zodat privé-repo's niet vanuit werkprofiel bereikbaar zijn, en alle vrije-tekst-memory blijft op de werk-Mac (niet naar privé-NAS synchen).
 
 Beleidsvragen om vooraf met IT/security af te stemmen (reversibel, jij beslist wie je benadert): mag een open-source agent-CLI op de werk-Mac? Welke modelendpoints zijn goedgekeurd? Is er een bestaande gateway? Mag `sandbox-exec`/lokale proxy? Wie reviewt community-extensies? Mag code-context naar het model (classificatie)?
 
@@ -473,7 +473,7 @@ Controleert in <10 s en print groen/rood met een fix-hint: Pi-versie vs pin; Nod
 - **P2-7** Zoeken: qmd/sqlite-vec optioneel; alleen op privé-profiel.
 
 **P3: verkennen**
-- microvm.nix-agentvm op Ubuntu/home inference server; Apple `container` op macOS 26; Magpie-bouwstenen lezen (`egress-gateway`, `container-gateway`); oppi-tooldesign (300 s shell-timeout, begin+einde-truncatie, edit toont gewijzigde regels) in een eigen tool-extensie; Gondolin; OpenShell Cedar-migratie volgen; lokaal classifier-model als extra laag.
+- microvm.nix-agentvm op Ubuntu of de home inference server; Apple `container` op macOS 26; Magpie-bouwstenen lezen (`egress-gateway`, `container-gateway`); oppi-tooldesign (300 s shell-timeout, begin+einde-truncatie, edit toont gewijzigde regels) in een eigen tool-extensie; Gondolin; OpenShell Cedar-migratie volgen; lokaal classifier-model als extra laag.
 
 ---
 
@@ -537,7 +537,7 @@ pi-harness/
 - S/community: `pi-foundry-auth`, `pi-azure-foundry` (pi.dev/packages en GitHub).
 
 **Lokale modellen (derde partij, onbewezen cijfers)**
-- S: gpuwerk (okt 2026), patriotconsulting (sep 2026), NVIDIA-forums over local hardware/home inference server.
+- S: third-party notes on local inference (2026). Chip-specific measurements are not repeated here.
 
 **Beperkingen van dit onderzoek**
 - Ontwerpdocument niet gelezen (privébestand, tool weigerde).

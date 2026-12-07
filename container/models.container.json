@@ -2,12 +2,12 @@
   "$schema": "https://pi.dev/schemas/models.schema.json",
   "providers": {
     "home-inference": {
-      "name": "home inference server via the inject gateway",
+      "name": "Home inference server via the inject gateway",
       "baseUrl": "http://gateway:8080/home-inference/v1",
       "api": "openai-completions",
       "apiKey": "injected",
       "models": [
-        { "id": "REPLACE-home-inference-model", "name": "home inference server model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
+        { "id": "REPLACE-home-inference-model", "name": "Home inference model", "reasoning": true, "input": ["text"], "contextWindow": 131072, "maxTokens": 16384 }
       ]
     },
     "anthropic": {

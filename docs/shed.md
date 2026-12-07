@@ -2,14 +2,14 @@
 
 An always-on machine on your tailnet, in the sense of DHH's note of 4 October 2026: the agents run there, and the laptop and the phone attach. herdr (Apache-2.0, https://herdr.dev, `herdrdev/herdr`) keeps the session after the client detaches. mosh survives a network change. Moshi is a phone client for that, not part of this repo. tmux is the fallback if you will not install herdr.
 
-This profile is personal. Models are the home inference server (vLLM) and/or direct provider APIs. The company LiteLLM gateway is not configured and is rejected by `profiles/shed`. Do not clone work repositories here.
+This profile is personal. Models are a home inference server (vLLM) and/or direct provider APIs. The company LiteLLM gateway is not configured and is rejected by `profiles/shed`. Do not clone work repositories here.
 
 ## Setup
 
 ```bash
 ./install.sh --profile shed --sandbox container --prefix ~/.local
 source ~/.pi/profiles/shed/env.sh
-# edit models: REPLACE-home-inference, and keychain services pi-home-anthropic / pi-home-openai
+# edit models: host home-inference, and keychain services pi-home-anthropic / pi-home-openai
 loginctl enable-linger "$USER"    # user services survive logout
 ```
 
@@ -25,7 +25,7 @@ Tailscale:
 
 Notify the phone with `NTFY_URL=http://<tailnet-host>/pi-harness`. The extension posts the word "ready" and the profile name. It does not post diffs.
 
-Egress from the agent container is squid. Put the home inference server hostname in `container/egress/allowlist.txt`. Do not put the company proxy there.
+Egress from the agent container is squid. Put the home inference hostname in `container/egress/allowlist.txt`. Do not put the company proxy there.
 
 ## Sessions
 

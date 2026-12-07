@@ -1,7 +1,7 @@
 > **Superseded claims.** This is the original Dutch design, kept for context.
 > The Harness Leaderboard paragraph (shared #1, OpenCode ~11× more expensive) was wrong by 6 December 2026.
 > The English README and docs/verification.md have the numbers that were checked.
-> Work does not use this file's LiteLLM-at-home layout: work is company LiteLLM only, personal is home inference server and direct APIs.
+> Work does not use this file's LiteLLM-at-home layout: work is company LiteLLM only, personal is a home inference server and direct APIs.
 > The work shed is the work Mac (Colima or Seatbelt), not a cloud VM.
 
 # Pi trust harness — open-source configuratie die je 1-op-1 uitrolt
@@ -31,7 +31,7 @@ code tot stand kwam. Alles open source: Pi (MIT), deze bundel, en de sandbox-run
   `tools/` het werk reproduceerbaar maken. Skills, tools en het operating contract zijn voor de
   agent onschrijfbaar; nieuwe skills gaan via `skills-proposed/` en jouw review.
 - **Zoeken in drie fases (§9.5):** ripgrep, SQLite FTS5 met ranking, en hybride met embeddings
-  van je eigen gateway of home inference server. Het filesystem blijft de bron; de index is afgeleid.
+  van je eigen gateway of de home inference server. Het filesystem blijft de bron; de index is afgeleid.
 - **Container-profiel (§9.6), gebouwd en getest:** Pi als geheel geïsoleerd, skills en tools
   read-only, LiteLLM-key als secret-bestand, en **afgedwongen egress**: Pi zit op een netwerk
   zonder route naar buiten; alleen een squid-proxy met allowlist komt eruit. Profielen voor
@@ -108,7 +108,7 @@ Commando's: `/gates [fast|full]`, `/trust` (toont wat er afgedwongen wordt).
 | `~/.pi/agent/agents/*.md` | spec-verifier, security-reviewer, code-reviewer (lenzen + weerleggen), test-adversary | Een losse, sceptische evaluator, omdat agents hun eigen werk te positief beoordelen. |
 | `~/.pi/agent/skills/` | `spec`, `merge-ready`, `handoff`, plus de domeinskills `software-engineering`, `security-review`, `architecture`, `infrastructure`, `deep-research` (met templates en scripts) | Procedures laden pas als ze nodig zijn (progressive disclosure), en werken ook in andere harnesses. Waarom globaal: zie §9.3. |
 | `~/.pi/agent/settings.json` | thinking `high`, project trust `ask`, extra tools (`grep`, `find`, `ls`, `codemode`), vastgepind `pi-lsp` | Wordt gemerged met je bestaande settings. |
-| `~/.pi/agent/models.example.json` | LiteLLM (Claude via `anthropic-messages`, GPT via `openai-responses`) en home inference server (Qwen-tiers via vLLM) | Je bestaande `models.json` blijft onaangeroerd. |
+| `~/.pi/agent/models.example.json` | LiteLLM (Claude via `anthropic-messages`, GPT via `openai-responses`) en een home inference server (vLLM) | Je bestaande `models.json` blijft onaangeroerd. |
 | `~/.pi/harness/core/*.sh` | De policy zelf: guard, readonly, gates, diff-smells, post-edit, settle-gate, context | Shell, testbaar, harness-onafhankelijk. |
 | `~/.pi/harness/sandbox.json` | Domein-allowlist, uitgezonderde commando's (`git push/fetch/clone`, `glab`, `gh`), schrijfbare caches | Jouw lijst; een herinstallatie overschrijft hem niet. |
 | `~/.pi/harness/test/e2e.mjs` | End-to-end test in een echte Pi-runtime met een nepmodel | Vangt API-wijzigingen na `pi update`. |
@@ -430,7 +430,7 @@ noemen het werkdirectory geen grens en adviseren isolatie van het hele proces.
 ```bash
 cd pi-harness                                                    # bouwen vanuit de bundel, niet uit ~/.pi/harness
 docker compose -f container/compose.yaml build                   # pi-harness:1.7.0 + pi-harness-egress:1
-$EDITOR container/egress/allowlist.txt                           # je LiteLLM-host, home inference server, GitLab, registries
+$EDITOR container/egress/allowlist.txt                           # je LiteLLM-host, home-inference, GitLab, registries
 printf '%s' "<litellm virtual key>" > ~/.config/pi/litellm_key && chmod 600 ~/.config/pi/litellm_key
 WORKSPACE_DIR=~/pi-workspace LITELLM_KEY_FILE=~/.config/pi/litellm_key \
   docker compose -f container/compose.yaml run --rm pi
@@ -472,7 +472,7 @@ De volledige selftest draait ook ín de image (policy, e2e in Pi, stack, workspa
 | Profiel | Bestanden | Sterk punt | Afweging |
 |---|---|---|---|
 | Docker Sandboxes | `container/sbx/` (kit-spec + afgeleide image) | De LiteLLM-key verlaat de host niet: de sandbox ziet een placeholder, de proxy vult hem in (`sbx secret set-custom`); microVM per sandbox | Docker eist een `agent`-gebruiker met UID 1000 en sudo zonder wachtwoord, dus de agent kán de harness in zijn sandbox wijzigen. Custom secrets zijn nog experimenteel. |
-| NVIDIA OpenShell | `container/openshell/` (policy, providerprofielen, `run.sh`) | Key via provider-injectie, Landlock-filesystemregels, egress per binary en per HTTP-methode (git alleen fetch), een Pi + vLLM-playbook van NVIDIA voor de home inference server | Landlock kan binnen een schrijfbare map geen submap read-only maken: `.pi/skills` en `tools` worden daar alleen door de `trust`-padregels beschermd. De workspace wordt geüpload (kopie); terug via git. |
+| NVIDIA OpenShell | `container/openshell/` (policy, providerprofielen, `run.sh`) | Key via provider-injectie, Landlock-filesystemregels, egress per binary en per HTTP-methode (git alleen fetch), een Pi + vLLM-voorbeeld bij NVIDIA OpenShell | Landlock kan binnen een schrijfbare map geen submap read-only maken: `.pi/skills` en `tools` worden daar alleen door de `trust`-padregels beschermd. De workspace wordt geüpload (kopie); terug via git. |
 | Gondolin | – | Lichte micro-VM voor de ingebouwde tools | Pi en extensies blijven op de host; commando's erven host-env. Zwakker dan bovenstaande. |
 | Apache Magpie | – | Niet beoordeeld | Toets met dezelfde vragen: wat is RW, waar zitten credentials, wat mag eruit |
 

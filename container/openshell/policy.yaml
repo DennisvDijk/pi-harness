@@ -2,7 +2,7 @@
 # Static sections (filesystem, landlock, process) are fixed at sandbox creation; network_policies
 # can be changed on a running sandbox with `openshell policy update`.
 # Model access is NOT granted here: it comes from the attached providers (litellm-gateway.yaml,
-# home-inference-vllm.yaml), so the LiteLLM key never enters the sandbox.
+# home-inference-vllm.yaml), so the model key never enters the sandbox.
 version: 1
 filesystem_policy:
   include_workdir: true                 # /workspace (the image's WORKDIR) is read-write

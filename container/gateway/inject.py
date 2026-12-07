@@ -2,7 +2,7 @@
 """Host-side model broker. The agent talks to this process and never sees the key.
 
 Routes (first match):
-  /home-inference/...      -> $HOME_INFERENCE_UPSTREAM      key $HOME_INFERENCE_KEY_FILE
+  /home-inference/... -> $HOME_INFERENCE_UPSTREAM  key $HOME_INFERENCE_KEY_FILE
   /anthropic/...  -> $ANTHROPIC_UPSTREAM  key $ANTHROPIC_KEY_FILE
   /openai/...     -> $OPENAI_UPSTREAM     key $OPENAI_KEY_FILE
   /company/...    -> $COMPANY_UPSTREAM    key $COMPANY_KEY_FILE

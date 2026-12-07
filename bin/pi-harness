@@ -125,7 +125,7 @@ case "$cmd" in
       else
         note "no model or git tokens in the environment"
       fi
-      if [ "${PI_PROFILE:-}" = work ] && env | grep -E 'REPLACE-home-inference|api.anthropic.com' >/dev/null 2>&1; then
+      if [ "${PI_PROFILE:-}" = work ] && env | grep -E 'home-inference|api.anthropic.com' >/dev/null 2>&1; then
         soft "work shell mentions a personal model host" "Work uses only the company LiteLLM gateway."
       fi
     fi

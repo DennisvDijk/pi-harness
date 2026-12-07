@@ -34,7 +34,7 @@ if cmd == "models":
     hostblob = "\n".join(hosts)
     for banned in policy.get("forbidHostSubstrings") or []:
         if "REPLACE" in banned:
-            # The placeholder is the template company/home-inference host. Matching it in the
+            # The placeholder is the template company or home-inference host. Matching it in the
             # opposite profile's models file is a real cross-over of the template.
             if banned in hostblob:
                 errors.append(f"models baseUrl contains {banned}, which this profile forbids")
