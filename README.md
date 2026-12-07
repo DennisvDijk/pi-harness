@@ -84,6 +84,29 @@ source ~/.pi/profiles/shed/env.sh
 
 Tailscale, herdr (or tmux), and mosh are described in [docs/shed.md](docs/shed.md). Do not put work repos on this machine.
 
+## Uninstall
+
+From a checkout (this works even when `~/.local/bin/pi-harness` is an older copy):
+
+```bash
+./install.sh --uninstall --profile work --prefix ~/.local
+./install.sh --uninstall --profile work --prefix ~/.local --yes
+```
+
+The first command prints the plan. Nothing is deleted until `--yes`. Sessions stay unless you pass `--purge-sessions` (or answer the prompt on a terminal). The keychain item `pi-work-litellm` stays unless you pass `--purge-secrets`.
+
+`~/.pi/harness`, `<prefix>/bin/pi-harness`, and `~/.local/state/pi-harness` are removed only when no other profile is installed. `--all` removes every profile and those shared files. `~/.pi/backup-harness-*` is kept. `--restore` copies back files that install replaced, using the backup recorded for that profile.
+
+The pinned `pi` in the prefix is removed only when install.sh recorded that it installed it, and only together with the shared files. Installs from before that receipt leave `pi` in place.
+
+Once this version is what `pi-harness` runs, the same flags work without the checkout:
+
+```bash
+pi-harness uninstall --profile work --prefix ~/.local --yes
+```
+
+Nix/home-manager: remove `programs.pi-harness` from your configuration and run `home-manager switch`. `pi-harness uninstall` prints that and does not change the Nix store.
+
 ## How it works
 
 ```

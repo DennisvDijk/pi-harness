@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Install the Pi trust harness.
 #
-#   ./install.sh                 # user level: ~/.pi/agent + ~/.pi/harness (backs up what it replaces)
+#   ./install.sh --profile work --sandbox srt --prefix ~/.local
 #   ./install.sh --dry-run       # show what would change
+#   ./install.sh --uninstall --profile work --prefix ~/.local [--yes]
 #   ./install.sh --project DIR   # add the project template to a repository
 #   ./install.sh --workspace DIR # create a filesystem-first workspace (or add what is missing)
 #
@@ -18,7 +19,15 @@ PROJECT=""
 WORKSPACE=""
 PROFILE=""
 PREFIX="$HOME/.local"
+PREFIX_SET=0
 SANDBOX=""
+UNINSTALL=0
+YES=0
+ALL=0
+PURGE_SESSIONS=0
+PURGE_SECRETS=0
+RESTORE=0
+PI_INSTALLED_THIS_RUN=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -26,15 +35,25 @@ while [ $# -gt 0 ]; do
     --project) PROJECT="${2:?--project needs a directory}"; shift ;;
     --workspace) WORKSPACE="${2:?--workspace needs a directory}"; shift ;;
     --profile) PROFILE="${2:?--profile needs home|work|shed}"; shift ;;
-    --prefix) PREFIX="${2:?--prefix needs a directory}"; shift ;;
+    --prefix) PREFIX="${2:?--prefix needs a directory}"; PREFIX_SET=1; shift ;;
     --sandbox) SANDBOX="${2:?--sandbox needs srt|bwrap|container|colima|sbx|openshell}"; shift ;;
+    --uninstall) UNINSTALL=1 ;;
+    --yes) YES=1 ;;
+    --all) ALL=1 ;;
+    --purge-sessions) PURGE_SESSIONS=1 ;;
+    --purge-secrets) PURGE_SECRETS=1 ;;
+    --restore) RESTORE=1 ;;
     -h|--help)
       cat <<EOF
 usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local]
+       ./install.sh --uninstall --profile home|work|shed [--prefix DIR] [--yes] [--dry-run]
+       ./install.sh --uninstall --all [--prefix DIR] [--yes]
        ./install.sh --project DIR
        ./install.sh --workspace DIR
        ./install.sh --dry-run
 Profiles install into ~/.pi/profiles/<profile> so work and personal config never share a directory.
+Uninstall prints a plan and deletes nothing until --yes. Sessions and the keychain item
+pi-work-litellm stay unless you pass --purge-sessions or --purge-secrets.
 EOF
       exit 0
       ;;
@@ -42,6 +61,29 @@ EOF
   esac
   shift
 done
+
+if [ "$UNINSTALL" = 1 ]; then
+  if [ -n "$PROJECT" ] || [ -n "$WORKSPACE" ] || [ -n "$SANDBOX" ]; then
+    echo "--uninstall cannot be combined with --project, --workspace, or --sandbox" >&2
+    exit 2
+  fi
+  # A home-manager shell sets PI_HARNESS_NIX. This checkout command still removes
+  # files install.sh wrote. The Nix wrapper itself refuses and tells you to drop the module.
+  cmd=(bash "$SRC/bin/pi-harness" uninstall)
+  [ -n "$PROFILE" ] && cmd+=(--profile "$PROFILE")
+  [ "$PREFIX_SET" = 1 ] && cmd+=(--prefix "$PREFIX")
+  [ "$DRY" = 1 ] && cmd+=(--dry-run)
+  [ "$YES" = 1 ] && cmd+=(--yes)
+  [ "$ALL" = 1 ] && cmd+=(--all)
+  [ "$PURGE_SESSIONS" = 1 ] && cmd+=(--purge-sessions)
+  [ "$PURGE_SECRETS" = 1 ] && cmd+=(--purge-secrets)
+  [ "$RESTORE" = 1 ] && cmd+=(--restore)
+  exec env -u PI_HARNESS_NIX "${cmd[@]}"
+fi
+if [ "$YES" = 1 ] || [ "$ALL" = 1 ] || [ "$PURGE_SESSIONS" = 1 ] || [ "$PURGE_SECRETS" = 1 ] || [ "$RESTORE" = 1 ]; then
+  echo "--yes, --all, --purge-sessions, --purge-secrets and --restore require --uninstall" >&2
+  exit 2
+fi
 
 # Load pins when present.
 [ -f "$SRC/versions.env" ] && . "$SRC/versions.env"
@@ -115,6 +157,7 @@ install_pinned_pi() {
   if [ "$DRY" = 0 ]; then
     mkdir -p "$PREFIX"
     npm install -g --prefix "$PREFIX" --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
+    PI_INSTALLED_THIS_RUN=1
   fi
   export PATH="$PREFIX/bin:$PATH"
 }
@@ -182,9 +225,18 @@ say "Installing into $AGENT_DIR and $HARNESS_DIR (backup of replaced files: $BAC
 run mkdir -p "$AGENT_DIR" "$HARNESS_DIR" "$BACKUP"
 
 backup() { # <path> <label>
+  local orig
   [ -e "$1" ] || return 0
   run mkdir -p "$BACKUP/$2"
   run cp -R "$1" "$BACKUP/$2/"
+  if [ "$DRY" = 0 ]; then
+    if [ -d "$1" ]; then
+      orig="$(cd "$1" && pwd)"
+    else
+      orig="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+    fi
+    printf '%s\t%s\n' "$orig" "$2/$(basename "$1")" >>"$BACKUP/manifest.tsv"
+  fi
 }
 
 replace_dir() { # <src> <dst>
@@ -308,6 +360,25 @@ export PI_TRUST_SANDBOX=required
 EOF
       ;;
   esac
+  prefix_abs="$(cd "$PREFIX" && pwd)"
+  pi_flag=0
+  if [ -f "$HARNESS_DIR/installed-by-us.env" ] && grep -q '^PI_INSTALLED_BY_US=1$' "$HARNESS_DIR/installed-by-us.env"; then
+    pi_flag=1
+  fi
+  if [ "$PI_INSTALLED_THIS_RUN" = 1 ]; then
+    pi_flag=1
+  fi
+  {
+    printf 'PI_PREFIX=%q\n' "$prefix_abs"
+    printf 'PI_INSTALLED_BY_US=%s\n' "$pi_flag"
+    printf 'PI_VERSION=%q\n' "${PI_VERSION:-}"
+    printf 'STATE_DIR=%q\n' "$HOME/.local/state/pi-harness"
+  } >"$HARNESS_DIR/installed-by-us.env"
+  {
+    printf 'PROFILE=%q\n' "$PROFILE"
+    printf 'PI_PREFIX=%q\n' "$prefix_abs"
+    printf 'BACKUP=%q\n' "$BACKUP"
+  } >"$PROF_DIR/installed.env"
 fi
 
 say ""

@@ -1,12 +1,41 @@
 #!/usr/bin/env bash
-# pi-harness: profile env, doctor, queue, shed helpers.
+# pi-harness: profile env, doctor, queue, shed helpers, uninstall.
 #   pi-harness doctor [--security] [--repo]
 #   pi-harness queue add "task"
 #   pi-harness shed up
 #   pi-harness phase install|run
 #   pi-harness version
+#   pi-harness uninstall --profile home|work|shed [--yes]
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
+
+# Uninstall must run when the git checkout is gone, and before versions.env is required.
+# The Nix wrapper lives in the store; do not delete that. install.sh unsets PI_HARNESS_NIX
+# so a checkout can still remove files that install.sh wrote.
+if [ "${1:-}" = uninstall ]; then
+  shift
+  if [ "${PI_HARNESS_NIX:-}" = 1 ] || [ "${HERE#/nix/store/}" != "$HERE" ]; then
+    cat <<'EOF'
+This is a Nix/home-manager install. Uninstall by removing programs.pi-harness from your home-manager configuration and running home-manager switch. This command does not change the Nix store.
+EOF
+    exit 0
+  fi
+  helper=""
+  if [ -f "$HERE/../core/uninstall.sh" ]; then
+    helper="$HERE/../core/uninstall.sh"
+  elif [ -n "${HOME:-}" ] && [ -f "$HOME/.pi/harness/core/uninstall.sh" ]; then
+    helper="$HOME/.pi/harness/core/uninstall.sh"
+  fi
+  if [ -z "$helper" ]; then
+    echo "pi-harness: cannot find core/uninstall.sh." >&2
+    echo "Run ./install.sh --uninstall from a checkout of pi-harness." >&2
+    exit 1
+  fi
+  # shellcheck disable=SC1090
+  . "$helper"
+  uninstall_main "$@"
+  exit $?
+fi
 
 # Checkout:   bin/pi-harness            -> repo root (versions.env beside bin/)
 # --prefix:   ~/.local/bin/pi-harness   -> files live in ~/.pi/harness, not next to the script
@@ -235,6 +264,6 @@ case "$cmd" in
     esac
     ;;
   *)
-    die "usage: pi-harness doctor [--security] [--repo] | queue add|list | phase install|run | shed up | version"
+    die "usage: pi-harness doctor [--security] [--repo] | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
     ;;
 esac

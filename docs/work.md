@@ -44,3 +44,30 @@ What IT has to allow, if you want the shed rather than only Seatbelt:
 - `sandbox-exec` / a local proxy port, if they review Seatbelt as well.
 
 What you should not ask for: a cloud VM, Dev Box, or Codespaces. Those were considered and rejected. Work stays on the work Mac.
+
+## Uninstall
+
+From a checkout of this repo:
+
+```bash
+./install.sh --uninstall --profile work --prefix ~/.local
+./install.sh --uninstall --profile work --prefix ~/.local --yes
+```
+
+The first command is the plan. Pass `--yes` to delete `~/.pi/profiles/work` (the agent dir, `profile.json`, `sandbox.json`, `env.sh`) and, if home and shed are not installed, `~/.pi/harness`, `~/.local/bin/pi-harness`, and `~/.local/state/pi-harness`.
+
+Sessions in `~/.pi/profiles/work/sessions` stay unless you pass `--purge-sessions`. The keychain item `pi-work-litellm` stays unless you pass `--purge-secrets`. Backups in `~/.pi/backup-harness-*` stay. `--restore` copies back files that install replaced (for example a previous `AGENTS.md` or `settings.json`). Nothing outside the paths install.sh wrote is removed: not your repos, not a project's `.pi/`, not `~/.pi/agent` if you still have that directory.
+
+If this install is older than the receipt file, the pinned `pi` under `~/.local` is left installed. Remove it yourself only when you know nothing else uses it:
+
+```bash
+npm uninstall -g --prefix ~/.local @earendil-works/pi-coding-agent
+```
+
+After a current `install.sh`, this does the same thing with the checkout gone:
+
+```bash
+pi-harness uninstall --profile work --prefix ~/.local --yes
+```
+
+Nix/home-manager is not how the work Mac is installed. If you did use it, remove `programs.pi-harness` and switch. The command will not edit the Nix store.

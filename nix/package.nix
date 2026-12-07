@@ -13,6 +13,7 @@ stdenvNoCC.mkDerivation {
     chmod -R a+rX $out/share/pi-harness
     cat > $out/bin/pi-harness <<EOF
 #!/bin/sh
+export PI_HARNESS_NIX=1
 export HARNESS_SHARE=$out/share/pi-harness
 export HARNESS_CORE_DIR=$out/share/pi-harness/core
 exec ${bash}/bin/bash $out/share/pi-harness/bin/pi-harness "\$@"
