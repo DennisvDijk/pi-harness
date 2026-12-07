@@ -104,7 +104,7 @@ dep_ok() {
 dep_load_previous() {
   local file="$HOME/.pi/harness/installed-by-us.env" key line val
   [ -f "$file" ] || return 0
-  for key in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH; do
+  for key in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH DEP_MISE; do
     line=$(grep "^${key}=" "$file" 2>/dev/null | head -n 1 || true)
     [ -n "$line" ] || continue
     val=${line#*=}
@@ -593,6 +593,74 @@ dep_read_sandbox() {
   fi
 }
 
+# Tools mise.toml installs. herdr is lazy and is not in this list.
+MISE_TOOLS="node python jq ripgrep shellcheck gitleaks semgrep npm:@anthropic-ai/sandbox-runtime"
+
+dep_mise_version() {
+  case "$1" in
+    node) printf '%s\n' "${NODE_VERSION:-}" ;;
+    python) printf '%s\n' "${PYTHON_VERSION:-}" ;;
+    jq) printf '%s\n' "${JQ_VERSION:-}" ;;
+    ripgrep) printf '%s\n' "${RG_VERSION:-}" ;;
+    shellcheck) printf '%s\n' "${SHELLCHECK_VERSION:-}" ;;
+    gitleaks) printf '%s\n' "${GITLEAKS_VERSION:-}" ;;
+    semgrep) printf '%s\n' "${SEMGREP_VERSION:-}" ;;
+    npm:@anthropic-ai/sandbox-runtime) printf '%s\n' "${SRT_VERSION:-}" ;;
+    *) return 1 ;;
+  esac
+}
+
+dep_use_mise() {
+  if [ "${PI_HARNESS_NIX:-}" = 1 ]; then
+    return 1
+  fi
+  if ! have mise; then
+    if [ "${USE_MISE:-0}" = 1 ]; then
+      dep_note_missing "mise. Falling back to pinned downloads. See https://mise.jdx.dev"
+    fi
+    return 1
+  fi
+  if [ ! -f "${SRC:-}/mise.toml" ]; then
+    dep_note_missing "mise.toml is not in ${SRC:-the checkout}. Falling back to pinned downloads."
+    return 1
+  fi
+  local ver missing="" t where
+  for t in $MISE_TOOLS; do
+    ver=$(dep_mise_version "$t")
+    [ -n "$ver" ] || continue
+    if ! mise where "${t}@${ver}" >/dev/null 2>&1; then
+      if [ -z "$missing" ]; then missing="${t}@${ver}"
+      else missing="${missing},${t}@${ver}"; fi
+    fi
+  done
+  say "installing harness tools with mise ($(mise --version 2>/dev/null | head -n 1 || echo mise))"
+  if [ "$DRY" = 1 ]; then
+    say "  would: mise install (in $SRC)"
+    dep_note_installed "mise tools"
+    return 0
+  fi
+  if ! (cd "$SRC" && mise install); then
+    dep_note_missing "mise install failed. Falling back to pinned downloads."
+    return 1
+  fi
+  for t in $MISE_TOOLS; do
+    where=$(mise where "$t" 2>/dev/null || true)
+    if [ -n "$where" ] && [ -d "$where/bin" ]; then
+      PATH="$where/bin:$PATH"
+    fi
+  done
+  export PATH
+  if [ -n "$missing" ]; then
+    if [ -n "${DEP_MISE:-}" ]; then DEP_MISE="${DEP_MISE},$missing"
+    else DEP_MISE=$missing; fi
+    dep_note_installed "mise ($missing)"
+  else
+    dep_note_skip "mise tools already installed"
+  fi
+  INSTALL_USE_MISE=1
+  return 0
+}
+
 ensure_deps() {
   INSTALLED_LIST=""
   SKIPPED_LIST=""
@@ -600,20 +668,27 @@ ensure_deps() {
   dep_platform
   dep_load_previous
   dep_prefix_ready
-  dep_install_git
-  dep_install_jq
-  dep_install_node
-  dep_install_python
-  dep_install_ssh
-  dep_read_sandbox
-  dep_install_rg
-  dep_install_gitleaks
-  dep_install_semgrep
-  dep_install_shellcheck
-  dep_install_srt
-  dep_install_sandbox_extras
+  if dep_use_mise; then
+    dep_install_git
+    dep_install_ssh
+    dep_read_sandbox
+    dep_install_sandbox_extras
+  else
+    dep_install_git
+    dep_install_jq
+    dep_install_node
+    dep_install_python
+    dep_install_ssh
+    dep_read_sandbox
+    dep_install_rg
+    dep_install_gitleaks
+    dep_install_semgrep
+    dep_install_shellcheck
+    dep_install_srt
+    dep_install_sandbox_extras
+  fi
   say "installed: ${INSTALLED_LIST:-nothing new}"
   say "already present: ${SKIPPED_LIST:-nothing}"
   # install.sh writes these into the receipt. Referenced here so the assignments stay.
-  : "${DEP_SRT-} ${DEP_GITLEAKS-} ${DEP_SEMGREP-} ${DEP_SHELLCHECK-} ${DEP_JQ-} ${DEP_RG-} ${DEP_NODE-} ${DEP_PYTHON-} ${DEP_GIT-} ${DEP_BWRAP-} ${DEP_SOCAT-} ${DEP_DOCKER-} ${DEP_COLIMA-} ${DEP_SBX-} ${DEP_SSH-}"
+  : "${DEP_SRT-} ${DEP_GITLEAKS-} ${DEP_SEMGREP-} ${DEP_SHELLCHECK-} ${DEP_JQ-} ${DEP_RG-} ${DEP_NODE-} ${DEP_PYTHON-} ${DEP_GIT-} ${DEP_BWRAP-} ${DEP_SOCAT-} ${DEP_DOCKER-} ${DEP_COLIMA-} ${DEP_SBX-} ${DEP_SSH-} ${DEP_MISE-} ${INSTALL_USE_MISE-}"
 }

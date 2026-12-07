@@ -18,21 +18,30 @@ Remotes: github.com and gitlab.com are denied until you replace `deniedRemoteSub
 git clone https://github.com/DennisvDijk/pi-harness.git
 cd pi-harness
 # If the company proxy rewrites TLS, export HTTPS_PROXY and NODE_EXTRA_CA_CERTS first.
+mise install
 ./install.sh --profile work --sandbox srt --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
-security add-generic-password -s pi-work-litellm -a "$USER" -w
-```
-
-Then edit two files and run doctor:
-
-- `~/.pi/profiles/work/agent/models.json`: replace `REPLACE-litellm.example.internal` and `REPLACE-company-deployment` with the company host and model id.
-- `~/.pi/profiles/work/profile.json`: set `allowedRemoteSubstrings` to the company git host and remove that host from `deniedRemoteSubstrings`.
-
-```bash
+pi-harness setup work
 pi-harness doctor --security
 ```
 
-That is the supported default. It needs no admin and no Docker. `install.sh` installs Pi, srt, ripgrep, gitleaks, semgrep, and shellcheck into `~/.local` when they are missing or older than the pins in `versions.env`, and a user-space Node or Python when the system one is missing or too old. git and jq are installed the same way when they are missing (Homebrew on macOS, otherwise a pinned jq binary; git still needs the Xcode command line tools or Homebrew). A tool that is already new enough is left alone, and uninstall removes only what this install recorded.
+`mise install` is optional. Without mise, `./install.sh` installs the same pins from `versions.env` and checks the checksums itself. `--no-deps` skips tools. herdr is in `mise.toml` as a lazy tool and is not installed by `mise install`.
+
+`pi-harness setup work` writes `~/.pi/profiles/work/agent/models.json` and `profile.json`. It asks for the LiteLLM base URL, the model names, and the company git host (`allowedRemoteSubstrings`). The API key is hidden input and goes to the macOS keychain item `pi-work-litellm`. It is not written to disk. The wizard can set `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. It will not set `NODE_TLS_REJECT_UNAUTHORIZED=0`. It shows a diff and keeps a backup under `~/.pi/backup-setup-*`.
+
+Non-interactive:
+
+```bash
+printf '%s\n' "$LITELLM_KEY" | pi-harness setup work --yes --key-stdin \
+  --litellm-url https://litellm.example.internal \
+  --models company-model \
+  --git-host gitlab.example.internal \
+  --ca system
+```
+
+`pi-harness doctor --fix` installs a missing or old tool, puts the pinned `pi` on `PATH` when an older one is in front, restores harness files from the clone, and offers to source `env.sh` from the shell rc. `pi-harness update` runs `git pull --ff-only` in that clone, re-runs the recorded install, then `doctor --security`. A dirty tree or a non-fast-forward pull stops it.
+
+That is the supported default. It needs no admin and no Docker. Work files stay on this Mac. Uninstall removes only what this install recorded, including mise tool versions it installed and not ones you already had.
 
 ## Local shed, still on this Mac
 

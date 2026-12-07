@@ -6,6 +6,9 @@
 #   pi-harness phase install|run
 #   pi-harness version
 #   pi-harness uninstall --profile home|work|shed [--yes]
+#   pi-harness setup work|home|shed [--yes]
+#   pi-harness doctor --fix [--yes] [--security]
+#   pi-harness update
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
@@ -66,6 +69,22 @@ resolve_root() {
 }
 
 if ! ROOT="$(resolve_root)"; then
+  if [ "${1:-}" = doctor ] && printf '%s\n' "$*" | grep -q -- '--fix'; then
+    fix_helper=""
+    if [ -f "$HERE/../core/doctor-fix.sh" ]; then
+      fix_helper="$HERE/../core/doctor-fix.sh"
+    elif [ -n "${HOME:-}" ] && [ -f "$HOME/.pi/harness/core/doctor-fix.sh" ]; then
+      fix_helper="$HOME/.pi/harness/core/doctor-fix.sh"
+    fi
+    if [ -n "$fix_helper" ]; then
+      # shellcheck disable=SC1090
+      . "$fix_helper"
+      doctor_fix_bootstrap "$@" || true
+      ROOT="$(resolve_root)" || true
+    fi
+  fi
+fi
+if [ -z "${ROOT:-}" ] || [ ! -f "${ROOT:-}/versions.env" ]; then
   echo "pi-harness: cannot find versions.env." >&2
   echo "Re-run ./install.sh --profile <home|work|shed> --prefix ~/.local from a checkout," >&2
   echo "or set HARNESS_SHARE to the directory that contains versions.env." >&2
@@ -101,16 +120,36 @@ case "$cmd" in
     say "pi-harness profiles against Pi ${PI_VERSION:-unknown}"
     command -v pi >/dev/null 2>&1 && pi --version || true
     ;;
+  setup)
+    # shellcheck disable=SC1090
+    . "$ROOT/core/setup.sh"
+    setup_main "$@"
+    ;;
+  update)
+    # shellcheck disable=SC1090
+    . "$ROOT/core/update.sh"
+    update_main "$@"
+    ;;
   doctor)
     security=0
     repo_only=0
+    fix=0
+    fix_yes=0
     for a in "$@"; do
       case "$a" in
         --security) security=1 ;;
         --repo) repo_only=1 ;;
+        --fix) fix=1 ;;
+        --yes) fix_yes=1 ;;
         *) die "unknown doctor flag: $a" ;;
       esac
     done
+    if [ "$fix" = 1 ]; then
+      # shellcheck disable=SC1090
+      . "$ROOT/core/doctor-fix.sh"
+      FIX_YES=$fix_yes
+      doctor_fix "$@"
+    fi
     fail=0
     warn=0
     note() { say "ok    $1"; }
@@ -269,6 +308,6 @@ case "$cmd" in
     esac
     ;;
   *)
-    die "usage: pi-harness doctor [--security] [--repo] | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
+    die "usage: pi-harness doctor [--security] [--repo] [--fix] [--yes] | setup work|home|shed | update | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
     ;;
 esac

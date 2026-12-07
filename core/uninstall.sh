@@ -530,6 +530,22 @@ uninstall_remove_one_dep() {
       [ "$DOIT" = 1 ] || return 0
       uninstall_rm_prefix "$path"
       ;;
+    mise)
+      uninstall_say "  mise uninstall $path"
+      [ "$DOIT" = 1 ] || return 0
+      if ! command -v mise >/dev/null 2>&1; then
+        uninstall_say "    mise is not on PATH; left those versions installed"
+        return 0
+      fi
+      local spec oldifs
+      oldifs=$IFS
+      IFS=,
+      for spec in $path; do
+        [ -n "$spec" ] || continue
+        mise uninstall "$spec" >/dev/null 2>&1 || uninstall_say "    note: mise uninstall $spec did not succeed"
+      done
+      IFS=$oldifs
+      ;;
     *)
       uninstall_say "  skip unknown install record: $val"
       ;;
@@ -540,7 +556,7 @@ uninstall_remove_deps() {
   local val
   [ "$REMOVE_SHARED" = 1 ] || return 0
   uninstall_say "tools install.sh recorded:"
-  for val in "$DEP_SRT" "$DEP_GITLEAKS" "$DEP_SEMGREP" "$DEP_SHELLCHECK" "$DEP_JQ" "$DEP_RG" "$DEP_NODE" "$DEP_PYTHON" "$DEP_GIT" "$DEP_BWRAP" "$DEP_SOCAT" "$DEP_DOCKER" "$DEP_COLIMA" "$DEP_SBX" "$DEP_SSH"; do
+  for val in "$DEP_SRT" "$DEP_GITLEAKS" "$DEP_SEMGREP" "$DEP_SHELLCHECK" "$DEP_JQ" "$DEP_RG" "$DEP_NODE" "$DEP_PYTHON" "$DEP_GIT" "$DEP_BWRAP" "$DEP_SOCAT" "$DEP_DOCKER" "$DEP_COLIMA" "$DEP_SBX" "$DEP_SSH" "$DEP_MISE"; do
     [ -n "$val" ] || continue
     uninstall_remove_one_dep "$val"
   done
@@ -612,6 +628,7 @@ uninstall_main() {
   DEP_COLIMA=""
   DEP_SBX=""
   DEP_SSH=""
+  DEP_MISE=""
   PREFIXES=""
   CHOSEN_BACKUP=""
   HOME_PHYS=""
@@ -688,7 +705,7 @@ uninstall_main() {
     if grep -q '^PI_INSTALLED_BY_US=1$' "$HOME/.pi/harness/installed-by-us.env" 2>/dev/null; then
       PI_BY_US=1
     fi
-    for p in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH; do
+    for p in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH DEP_MISE; do
       got=$(uninstall_meta "$HOME/.pi/harness/installed-by-us.env" "$p" || true)
       [ -n "$got" ] && eval "$p=\$got"
     done
