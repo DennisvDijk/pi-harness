@@ -27,5 +27,7 @@ jobs:
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
           bash bin/pi-harness doctor --repo
+      - name: prefix install doctor
+        run: bash test/prefix-install.sh
       - name: shellcheck
-        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh evals/run.sh
+        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh evals/run.sh

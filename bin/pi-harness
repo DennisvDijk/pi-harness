@@ -7,9 +7,47 @@
 #   pi-harness version
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="${HARNESS_SHARE:-$(cd "$HERE/.." && pwd)}"
+
+# Checkout:   bin/pi-harness            -> repo root (versions.env beside bin/)
+# --prefix:   ~/.local/bin/pi-harness   -> files live in ~/.pi/harness, not next to the script
+# Nix:        wrapper sets HARNESS_SHARE to the store path
+resolve_root() {
+  local candidate
+  if [ -n "${HARNESS_SHARE:-}" ] && [ -f "${HARNESS_SHARE}/versions.env" ]; then
+    printf '%s\n' "$HARNESS_SHARE"
+    return 0
+  fi
+  candidate="$(cd "$HERE/.." && pwd)"
+  if [ -f "$candidate/versions.env" ]; then
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+  if [ -n "${HARNESS_CORE_DIR:-}" ] && [ -d "${HARNESS_CORE_DIR}" ]; then
+    candidate="$(cd "${HARNESS_CORE_DIR}/.." && pwd)"
+    if [ -f "$candidate/versions.env" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  fi
+  if [ -n "${HOME:-}" ] && [ -f "${HOME}/.pi/harness/versions.env" ]; then
+    printf '%s\n' "${HOME}/.pi/harness"
+    return 0
+  fi
+  return 1
+}
+
+if ! ROOT="$(resolve_root)"; then
+  echo "pi-harness: cannot find versions.env." >&2
+  echo "Re-run ./install.sh --profile <home|work|shed> --prefix ~/.local from a checkout," >&2
+  echo "or set HARNESS_SHARE to the directory that contains versions.env." >&2
+  exit 1
+fi
 # shellcheck disable=SC1091
-[ -f "$ROOT/versions.env" ] && . "$ROOT/versions.env"
+. "$ROOT/versions.env"
+if [ -z "${PI_VERSION:-}" ]; then
+  echo "pi-harness: $ROOT/versions.env did not set PI_VERSION." >&2
+  exit 1
+fi
 
 say() { printf '%s\n' "$*"; }
 die() { say "$*" >&2; exit 1; }
@@ -48,7 +86,7 @@ case "$cmd" in
     warn=0
     note() { say "ok    $1"; }
     bad() { say "FAIL  $1"; [ -n "${2:-}" ] && say "      $2"; fail=$((fail + 1)); }
-    soft() { say "warn  $1"; warn=$((warn + 1)); }
+    soft() { say "warn  $1"; [ -n "${2:-}" ] && say "      $2"; warn=$((warn + 1)); }
 
     node_ok=0
     if command -v node >/dev/null 2>&1; then
@@ -61,23 +99,38 @@ case "$cmd" in
     fi
 
     if command -v pi >/dev/null 2>&1; then
-      got=$(pi --version 2>/dev/null | awk '{print $NF}')
-      if [ "$got" = "${PI_VERSION:-1.8.0}" ]; then note "pi $got matches the pin"
-      else bad "pi $got does not match pin ${PI_VERSION}" "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}"; fi
+      raw=$(pi --version 2>/dev/null || true)
+      # pi 1.8.0 prints "1.8.0". Take the first semver so a banner cannot break the pin check.
+      got=$(printf '%s\n' "$raw" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)
+      if [ -z "$got" ]; then
+        bad "pi --version did not contain a version" "Output was: ${raw:-empty}. Install the pin: npm i -g --prefix ~/.local --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}"
+      elif [ "$got" = "$PI_VERSION" ]; then
+        note "pi $got matches the pin"
+      else
+        bad "pi $got does not match pin $PI_VERSION" "npm i -g --prefix ~/.local --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}"
+      fi
     else
-      soft "pi is not on PATH" "install.sh --profile <home|work|shed> --prefix ~/.local"
+      soft "pi is not on PATH" "npm i -g --prefix ~/.local --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}"
     fi
 
-    bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/home/profile.json" "$ROOT/profiles/home/models.json" >/dev/null \
+    if [ ! -f "$ROOT/core/profile-policy.sh" ]; then
+      bad "harness core is missing under $ROOT" "Re-run ./install.sh from a checkout. doctor looked for $ROOT/core/profile-policy.sh"
+    elif bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/home/profile.json" "$ROOT/profiles/home/models.json" >/dev/null \
       && bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/work/profile.json" "$ROOT/profiles/work/models.json" >/dev/null \
-      && bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/shed/profile.json" "$ROOT/profiles/shed/models.json" >/dev/null \
-      && note "shipped home/work/shed model files match their policies" \
-      || bad "shipped profile model files violate their policies"
+      && bash "$ROOT/core/profile-policy.sh" models "$ROOT/profiles/shed/profile.json" "$ROOT/profiles/shed/models.json" >/dev/null; then
+      note "shipped home/work/shed model files match their policies"
+    else
+      bad "shipped profile model files violate their policies"
+    fi
 
     if [ "$security" = 1 ]; then
-      bash "$ROOT/test/security.sh" >/tmp/pi-harness-doctor-sec.out 2>&1 \
-        && note "security property tests passed" \
-        || bad "security property tests failed" "$(tail -n 20 /tmp/pi-harness-doctor-sec.out)"
+      if [ ! -f "$ROOT/test/security.sh" ]; then
+        bad "security tests not found" "Expected $ROOT/test/security.sh. Re-run ./install.sh from a checkout."
+      elif bash "$ROOT/test/security.sh" >/tmp/pi-harness-doctor-sec.out 2>&1; then
+        note "security property tests passed"
+      else
+        bad "security property tests failed" "$(tail -n 20 /tmp/pi-harness-doctor-sec.out)"
+      fi
       grep -q 'http_access deny ip_literal' "$ROOT/container/egress/squid.conf" \
         && note "egress proxy denies IP literals" || bad "squid.conf does not deny IP literals"
       grep -q -- '--ignore-scripts' "$ROOT/container/Dockerfile" && note "image build uses npm --ignore-scripts" || bad "Dockerfile does not pass --ignore-scripts"
@@ -111,7 +164,11 @@ case "$cmd" in
       fi
       case "${PI_SANDBOX:-srt}" in
         srt)
-          command -v srt >/dev/null 2>&1 && note "srt is on PATH" || soft "srt is not installed" "npm i -g --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}. Shell stays blocked until it is."
+          if command -v srt >/dev/null 2>&1; then
+            note "srt is on PATH"
+          else
+            soft "srt is not installed" "Shell stays blocked until you run: npm i -g --prefix ~/.local --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}"
+          fi
           ;;
         bwrap)
           command -v bwrap >/dev/null 2>&1 && note "bwrap is on PATH" || bad "PI_SANDBOX=bwrap but bubblewrap is missing"
@@ -120,6 +177,13 @@ case "$cmd" in
           command -v docker >/dev/null 2>&1 && note "docker CLI is on PATH" || soft "docker CLI is missing" "For the work shed: brew install colima docker, then pi-harness shed up. Until then the profile uses srt."
           ;;
       esac
+      for scanner in gitleaks semgrep shellcheck; do
+        if command -v "$scanner" >/dev/null 2>&1; then
+          note "$scanner is on PATH"
+        else
+          soft "$scanner is not installed" "merge-ready treats a missing scanner as FAIL. macOS: brew install $scanner"
+        fi
+      done
       if env | grep -E '^(OPENAI_API_KEY|ANTHROPIC_API_KEY|AZURE_OPENAI_API_KEY|GH_TOKEN|GITHUB_TOKEN)=' >/dev/null 2>&1; then
         bad "model or git tokens are in the environment" "Remove them from the shell. Use the keychain (personal/work) or the inject gateway (containers). The delegate child drops them, but the Pi process can still read them."
       else
