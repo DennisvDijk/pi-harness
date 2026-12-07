@@ -27,6 +27,7 @@ ALL=0
 PURGE_SESSIONS=0
 PURGE_SECRETS=0
 RESTORE=0
+NO_DEPS=0
 PI_INSTALLED_THIS_RUN=0
 
 while [ $# -gt 0 ]; do
@@ -43,15 +44,19 @@ while [ $# -gt 0 ]; do
     --purge-sessions) PURGE_SESSIONS=1 ;;
     --purge-secrets) PURGE_SECRETS=1 ;;
     --restore) RESTORE=1 ;;
+    --no-deps) NO_DEPS=1 ;;
     -h|--help)
       cat <<EOF
-usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local]
+usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local] [--no-deps]
        ./install.sh --uninstall --profile home|work|shed [--prefix DIR] [--yes] [--dry-run]
        ./install.sh --uninstall --all [--prefix DIR] [--yes]
        ./install.sh --project DIR
        ./install.sh --workspace DIR
        ./install.sh --dry-run
 Profiles install into ~/.pi/profiles/<profile> so work and personal config never share a directory.
+install.sh installs missing git, jq, Node, Python, srt, ripgrep, gitleaks, semgrep and shellcheck
+into the prefix. --no-deps skips that. Colima and Docker are installed only for --sandbox colima
+when Homebrew is already on the Mac.
 Uninstall prints a plan and deletes nothing until --yes. Sessions and the keychain item
 pi-work-litellm stay unless you pass --purge-sessions or --purge-secrets.
 EOF
@@ -132,14 +137,21 @@ if [ -z "$PROJECT" ]; then
   PROFILE="${PROFILE:-home}"
   case "$PROFILE" in home|work|shed) ;; *) say "unknown profile: $PROFILE"; exit 2 ;; esac
   AGENT_DIR="$HOME/.pi/profiles/$PROFILE/agent"
-  SANDBOX="${SANDBOX:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sandbox"])' "$SRC/profiles/$PROFILE/profile.json")}"
 fi
-missing=0
-for t in git jq node; do have "$t" || { say "MISSING (required): $t"; missing=1; }; done
-if ! have node; then say "Install Node.js ${NODE_MIN:-22.19} or newer (Pi requires it)."; missing=1; fi
-if [ "$missing" = 1 ]; then
-  say "Install git, jq and Node ${NODE_MIN:-22.19}+, then re-run."
-  exit 1
+if [ "$NO_DEPS" = 1 ]; then
+  say "skipping dependency install (--no-deps)"
+  if [ -z "$PROJECT" ] && [ -z "$SANDBOX" ]; then
+    if have jq; then SANDBOX=$(jq -r '.sandbox' "$SRC/profiles/$PROFILE/profile.json")
+    elif have python3; then SANDBOX=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sandbox"])' "$SRC/profiles/$PROFILE/profile.json")
+    else SANDBOX=srt; fi
+  fi
+elif [ -z "$PROJECT" ]; then
+  # shellcheck disable=SC1091
+  . "$SRC/core/install-deps.sh"
+  ensure_deps
+fi
+if ! have npm; then
+  say "missing: npm (it ships with Node ${NODE_VERSION:-22.23.5}). pi was not installed."
 fi
 pi_semver() {
   # pi 1.8.0 prints "1.8.0". Keep the first semver if a build adds a banner.
@@ -161,7 +173,9 @@ install_pinned_pi() {
   fi
   export PATH="$PREFIX/bin:$PATH"
 }
-if ! have pi; then
+if ! have npm; then
+  :
+elif ! have pi; then
   install_pinned_pi
 else
   cur=$(pi_semver)
@@ -172,16 +186,8 @@ else
     export PATH="$PREFIX/bin:$PATH"
   fi
 fi
-for t in git jq node pi; do have "$t" || { say "MISSING (required): $t"; missing=1; }; done
-if [ "$missing" = 1 ]; then
-  say "Install first:  brew install git jq node  &&  npm i -g --ignore-scripts @earendil-works/pi-coding-agent"
-  exit 1
-fi
-have srt || say "note: srt (sandbox runtime) not found. Shell commands are BLOCKED until: npm i -g --prefix $PREFIX --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}"
-if [ "$(uname)" = Darwin ] && ! have rg; then say "note: ripgrep is required by srt on macOS: brew install ripgrep"; fi
-if [ "$(uname)" = Linux ] && ! { have bwrap && have socat; }; then say "note: srt on Linux needs bubblewrap + socat"; fi
-for t in gitleaks semgrep shellcheck; do
-  have "$t" || say "note: $t not found. merge-ready treats missing scanners as FAIL. macOS: brew install $t"
+for t in git jq node npm pi; do
+  have "$t" || say "still missing: $t (doctor or the gates will fail until it is on PATH)"
 done
 
 merge_settings() { # <existing> <ours> -> stdout
@@ -368,12 +374,24 @@ EOF
   if [ "$PI_INSTALLED_THIS_RUN" = 1 ]; then
     pi_flag=1
   fi
+  receipt_new="$HARNESS_DIR/installed-by-us.env.new"
   {
     printf 'PI_PREFIX=%q\n' "$prefix_abs"
     printf 'PI_INSTALLED_BY_US=%s\n' "$pi_flag"
     printf 'PI_VERSION=%q\n' "${PI_VERSION:-}"
     printf 'STATE_DIR=%q\n' "$HOME/.local/state/pi-harness"
-  } >"$HARNESS_DIR/installed-by-us.env"
+    key=""
+    for key in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH; do
+      eval "val=\${$key-}"
+      if [ -n "$val" ]; then
+        printf '%s=%q\n' "$key" "$val"
+      elif [ -f "$HARNESS_DIR/installed-by-us.env" ]; then
+        line=$(grep "^${key}=" "$HARNESS_DIR/installed-by-us.env" 2>/dev/null | head -n 1 || true)
+        [ -n "$line" ] && printf '%s\n' "$line"
+      fi
+    done
+  } >"$receipt_new"
+  mv "$receipt_new" "$HARNESS_DIR/installed-by-us.env"
   {
     printf 'PROFILE=%q\n' "$PROFILE"
     printf 'PI_PREFIX=%q\n' "$prefix_abs"
@@ -382,8 +400,13 @@ EOF
 fi
 
 say ""
-say "Done ($PROFILE, sandbox ${SANDBOX}). Next:"
+say "Done ($PROFILE, sandbox ${SANDBOX:-srt}). Next:"
 say "  1. source ~/.pi/profiles/$PROFILE/env.sh"
-say "  2. pi-harness doctor --security"
-say "  3. edit models.json: work uses only the company LiteLLM host; home and shed use a home inference server and/or direct APIs"
-say "  4. bash ~/.pi/harness/selftest.sh"
+if [ "$PROFILE" = work ]; then
+  say "  2. security add-generic-password -s pi-work-litellm -a \"\$USER\" -w"
+  say "  3. edit ~/.pi/profiles/work/agent/models.json and ~/.pi/profiles/work/profile.json (allowedRemoteSubstrings)"
+  say "  4. pi-harness doctor --security"
+else
+  say "  2. edit ~/.pi/profiles/$PROFILE/agent/models.json"
+  say "  3. pi-harness doctor --security"
+fi

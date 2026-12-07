@@ -23,7 +23,7 @@ The work shed, if you turn it on, is Colima on that same Mac. It is not a cloud 
 
 ## Quickstart
 
-Needs Node 22.19 or newer, git, and jq. `install.sh` installs Pi with `npm --ignore-scripts` and checks the integrity pin before it does.
+Needs a network the first time. `install.sh` installs Pi with `npm --ignore-scripts` and checks the integrity pin before it does. It also installs anything doctor or the gates still need, into the prefix, and skips a tool that is already new enough: git, jq, Node 22.23.5 (or any Node ≥ 22.19), Python 3.10+, ripgrep, srt, gitleaks, semgrep, and shellcheck. Checksums are in `versions.env`. `--no-deps` skips that. Colima and Docker are installed only when you pass `--sandbox colima` and Homebrew is already there.
 
 ### Home
 
@@ -50,26 +50,29 @@ Nix, from a checkout:
 nix run .#pi-harness -- doctor --repo
 ```
 
-`programs.pi-harness.enable`, `profile`, and `package` are the home-manager options (`nix/hm-module.nix`). The module sets `PI_PROFILE` and the profile paths. It does not write `models.json`. Run `install.sh` for that.
+`programs.pi-harness.enable`, `profile`, and `package` are the home-manager options (`nix/hm-module.nix`). The module puts git, jq, ripgrep, Node, Python, shellcheck, gitleaks, semgrep, and OpenSSH on `home.packages`, plus bubblewrap and socat for `srt` / `bwrap`, and Colima or the Docker client when that sandbox is selected. It does not write `models.json`. `srt` is still the npm package from `install.sh`. `pi-harness uninstall` does not touch the Nix store; remove the module instead.
 
 `nix flake check` runs the shell selftest with the Pi end-to-end tests skipped. GitHub Actions does not run Nix. There is no `flake.lock` in the repo yet.
 
 ### Work
 
 ```bash
+git clone https://github.com/DennisvDijk/pi-harness.git
+cd pi-harness
+# behind a corporate proxy, export HTTPS_PROXY and NODE_EXTRA_CA_CERTS first
 ./install.sh --profile work --sandbox srt --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
-# edit models.json: one provider, your company LiteLLM host
-# keychain item: pi-work-litellm
+security add-generic-password -s pi-work-litellm -a "$USER" -w
+# ~/.pi/profiles/work/agent/models.json — company LiteLLM host and model id
+# ~/.pi/profiles/work/profile.json — allowedRemoteSubstrings / deniedRemoteSubstrings
 pi-harness doctor --security
 ```
 
-Corporate TLS inspection: copy `profiles/work/proxy.env.example`. Use `NODE_USE_SYSTEM_CA=1` or `NODE_EXTRA_CA_CERTS`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+Nothing else is downloaded by hand. Homebrew is optional; without it the pinned binaries go in `~/.local`. Corporate TLS inspection: copy `profiles/work/proxy.env.example`. `install.sh` and npm honor `HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, and `NODE_USE_SYSTEM_CA`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 
-Local VM on the work Mac, only if IT allows Virtualization.framework. This is not Docker Desktop.
+Local VM on the work Mac, only if IT allows Virtualization.framework. This is not Docker Desktop. Homebrew has to be installed already; `install.sh` then installs Colima and Docker and records them for uninstall.
 
 ```bash
-brew install colima docker
 ./install.sh --profile work --sandbox colima --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
 pi-harness shed up
@@ -97,7 +100,7 @@ The first command prints the plan. Nothing is deleted until `--yes`. Sessions st
 
 `~/.pi/harness`, `<prefix>/bin/pi-harness`, and `~/.local/state/pi-harness` are removed only when no other profile is installed. `--all` removes every profile and those shared files. `~/.pi/backup-harness-*` is kept. `--restore` copies back files that install replaced, using the backup recorded for that profile.
 
-The pinned `pi` in the prefix is removed only when install.sh recorded that it installed it, and only together with the shared files. Installs from before that receipt leave `pi` in place.
+The pinned `pi` in the prefix, and any srt, scanner, Node, or Python that this `install.sh` installed, are removed only when install.sh recorded that it installed them, and only together with the shared files. A git, jq, or shellcheck you already had is left alone.
 
 Once this version is what `pi-harness` runs, the same flags work without the checkout:
 

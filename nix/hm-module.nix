@@ -1,6 +1,7 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.programs.pi-harness;
+  node = pkgs.nodejs_22 or pkgs.nodejs;
 in {
   options.programs.pi-harness = {
     enable = lib.mkEnableOption "Pi trust harness";
@@ -20,7 +21,28 @@ in {
     };
   };
   config = lib.mkIf cfg.enable {
-    home.packages = lib.optional (cfg.package != null) cfg.package;
+    # Scanners and runtimes come from nixpkgs. srt stays an npm install (integrity pin in versions.env)
+    # because it is not a nixpkgs package; ./install.sh still installs it when it is missing.
+    home.packages = [
+      pkgs.git
+      pkgs.jq
+      pkgs.ripgrep
+      node
+      pkgs.python3
+      pkgs.shellcheck
+      pkgs.gitleaks
+      pkgs.semgrep
+      pkgs.openssh
+    ]
+    ++ lib.optionals (cfg.sandbox == "srt" || cfg.sandbox == "bwrap") (
+      lib.optional pkgs.stdenv.isLinux pkgs.bubblewrap
+      ++ lib.optional (pkgs ? socat) pkgs.socat
+    )
+    ++ lib.optionals (cfg.sandbox == "colima" || cfg.sandbox == "container") (
+      lib.optional (pkgs ? docker-client) pkgs.docker-client
+    )
+    ++ lib.optional (cfg.sandbox == "colima" && pkgs.stdenv.isDarwin && pkgs ? colima) pkgs.colima
+    ++ lib.optional (cfg.package != null) cfg.package;
     home.sessionVariables = {
       PI_PROFILE = cfg.profile;
       PI_SANDBOX = cfg.sandbox;

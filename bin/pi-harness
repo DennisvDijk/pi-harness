@@ -182,7 +182,12 @@ case "$cmd" in
         else
           soft "no models.json in $PI_CODING_AGENT_DIR" "copy profiles/$p/models.json and replace the REPLACE hosts"
         fi
-        waiver=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gateWaiver",""))' "$PI_PROFILE_FILE")
+        if command -v python3 >/dev/null 2>&1; then
+          waiver=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gateWaiver",""))' "$PI_PROFILE_FILE")
+        else
+          waiver=""
+          bad "python3 is not installed" "Re-run ./install.sh. It installs a user-space Python when the system one is missing or older than 3.10."
+        fi
         case "$p" in
           work|shed)
             [ "$waiver" = off ] && note "gate waiver is off for $p" || bad "profile $p must set gateWaiver to off"
@@ -196,7 +201,7 @@ case "$cmd" in
           if command -v srt >/dev/null 2>&1; then
             note "srt is on PATH"
           else
-            soft "srt is not installed" "Shell stays blocked until you run: npm i -g --prefix ~/.local --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}"
+            soft "srt is not installed" "Re-run ./install.sh. Or: npm i -g --prefix ~/.local --ignore-scripts @anthropic-ai/sandbox-runtime@${SRT_VERSION:-0.0.83}"
           fi
           ;;
         bwrap)
@@ -210,7 +215,7 @@ case "$cmd" in
         if command -v "$scanner" >/dev/null 2>&1; then
           note "$scanner is on PATH"
         else
-          soft "$scanner is not installed" "merge-ready treats a missing scanner as FAIL. macOS: brew install $scanner"
+          soft "$scanner is not installed" "Re-run ./install.sh. It installs the pinned $scanner into the prefix. Or: brew install $scanner"
         fi
       done
       if env | grep -E '^(OPENAI_API_KEY|ANTHROPIC_API_KEY|AZURE_OPENAI_API_KEY|GH_TOKEN|GITHUB_TOKEN)=' >/dev/null 2>&1; then
