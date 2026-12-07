@@ -1,0 +1,137 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "dependencyDashboard": false,
+  "onboarding": false,
+  "requireConfig": "required",
+  "automerge": false,
+  "platformAutomerge": false,
+  "dependencyDashboardApproval": false,
+  "rebaseWhen": "behind-base-branch",
+  "enabledManagers": ["custom.regex", "github-actions"],
+  "ignorePaths": [
+    "package.json",
+    "package-lock.json",
+    "flake.nix",
+    "nix/**",
+    "docs/**",
+    "agent/**"
+  ],
+  "github-actions": {
+    "fileMatch": ["^\\.github/workflows/[^/]+\\.ya?ml$"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "fileMatch": ["^versions\\.env$", "^mise\\.toml$", "^mise\\.lock$"],
+      "matchStrings": [
+        "^(?<depName>[A-Z][A-Z0-9_]+)_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$",
+        "(?m)^[ \\t]*\"?(?<depName>[A-Za-z0-9][A-Za-z0-9:_@./-]*)\"?[ \\t]*=[ \\t]*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"[ \\t]*$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Ignore github-releases lookups unless a rule below names the package.",
+      "matchDatasources": ["github-releases"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["JUST", "just"],
+      "enabled": true,
+      "packageName": "casey/just",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["GUM", "gum"],
+      "enabled": true,
+      "packageName": "charmbracelet/gum",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["DELTA", "delta"],
+      "enabled": true,
+      "packageName": "dandavison/delta",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["LEFTHOOK", "lefthook"],
+      "enabled": true,
+      "packageName": "evilmartians/lefthook",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["SHFMT", "shfmt"],
+      "enabled": true,
+      "packageName": "mvdan/sh",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["OSV_SCANNER", "osv-scanner"],
+      "enabled": true,
+      "packageName": "google/osv-scanner",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["GLOW", "glow"],
+      "enabled": true,
+      "packageName": "charmbracelet/glow",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["NTFY", "aqua:binwiederhier/ntfy"],
+      "enabled": true,
+      "packageName": "binwiederhier/ntfy",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["RENOVATE"],
+      "enabled": true,
+      "packageName": "renovatebot/renovate",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["JQ", "jq"],
+      "enabled": true,
+      "packageName": "jqlang/jq",
+      "extractVersion": "^(?:jq-)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["RG", "ripgrep"],
+      "enabled": true,
+      "packageName": "BurntSushi/ripgrep",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["SHELLCHECK", "shellcheck"],
+      "enabled": true,
+      "packageName": "koalaman/shellcheck",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["GITLEAKS", "gitleaks"],
+      "enabled": true,
+      "packageName": "gitleaks/gitleaks",
+      "extractVersion": "^(?:v)?(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "ignoreTests": false,
+      "statusCheckNames": ["test"]
+    },
+    {
+      "description": "Major bumps stay open for a person. They do not automerge.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ],
+  "postUpgradeTasks": {
+    "commands": ["bash core/renovate-relock.sh"],
+    "fileFilters": ["mise.lock", ".mise/**"],
+    "executionMode": "branch"
+  },
+  "allowedPostUpgradeCommands": ["^bash core/renovate-relock\\.sh$"]
+}

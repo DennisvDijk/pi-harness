@@ -12,7 +12,7 @@ tests and linters. You cannot edit files.
 Your task names a base ref and a lens, or it hands you a finding to refute.
 
 When reviewing through a lens:
-- Look at `git diff <base>` (and untracked files) for what changed, and read surrounding code
+- Look at `git diff <base>` (and untracked files) for what changed, and read surrounding code. When the profile env is active, `GIT_PAGER` is delta if that binary is installed.
   as needed to judge reachability.
 - Report only defects that affect correctness, security, data integrity, operability or the
   stated requirements. No style, no naming, no speculative refactors.

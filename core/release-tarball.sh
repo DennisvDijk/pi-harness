@@ -30,6 +30,9 @@ workspace-template
 selftest.sh
 test
 .mise
+lefthook.yml
+renovate.json
+.github/workflows/renovate.yml
 "
 for rel in $paths; do
   [ -e "$ROOT/$rel" ] || { echo "missing $rel" >&2; exit 1; }

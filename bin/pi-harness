@@ -9,6 +9,8 @@
 #   pi-harness setup work|home|shed [--yes]
 #   pi-harness doctor --fix [--yes] [--security]
 #   pi-harness update
+#   pi-harness activate home|work|shed
+#   pi-harness notify home|shed AGENT
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
@@ -156,6 +158,31 @@ case "$cmd" in
     . "$ROOT/core/update.sh"
     update_main "$@"
     ;;
+  activate)
+    act_profile="${1:-}"
+    case "$act_profile" in
+      home|work|shed) ;;
+      *) die "usage: pi-harness activate home|work|shed" ;;
+    esac
+    dotenv="$HOME/.pi/profiles/$act_profile/profile.env"
+    [ -f "$dotenv" ] || die "missing $dotenv. Run ./install.sh --profile $act_profile first."
+    # shellcheck disable=SC1091
+    . "$ROOT/core/profile-env.sh"
+    profile_env_reject_secrets "$dotenv" || die "refusing to activate: $dotenv contains a secret assignment"
+    prefix_bin="${PREFIX:-$HOME/.local}/bin"
+    profile_write_mise_local "$PWD" "$dotenv" "$prefix_bin"
+    if [ -d .git ]; then
+      mkdir -p .git/info
+      grep -F -x -q 'mise.local.toml' .git/info/exclude 2>/dev/null || printf '%s\n' 'mise.local.toml' >> .git/info/exclude
+    fi
+    say "wrote $PWD/mise.local.toml"
+    say "mise loads it in this directory. No secrets were written."
+    ;;
+  notify)
+    # shellcheck disable=SC1091
+    . "$ROOT/core/ntfy.sh"
+    ntfy_send "${1:-${PI_PROFILE:-}}" "${2:-agent}"
+    ;;
   doctor)
     security=0
     repo_only=0
@@ -173,7 +200,7 @@ case "$cmd" in
     if [ "$fix" = 1 ]; then
       # shellcheck disable=SC1090
       . "$ROOT/core/doctor-fix.sh"
-      FIX_YES=$fix_yes
+      export FIX_YES="$fix_yes"
       doctor_fix "$@"
     fi
     fail=0
@@ -235,6 +262,28 @@ case "$cmd" in
       else
         note "no literal sk- keys in profile or container JSON"
       fi
+      set +e
+      policy_out=$(bash "$ROOT/core/work-policy.sh" 2>&1)
+      policy_rc=$?
+      set -e
+      if [ "$policy_rc" -eq 0 ]; then
+        note "work-profile tool policy holds"
+      else
+        bad "work-profile tool policy failed" "$policy_out"
+      fi
+      if command -v osv-scanner >/dev/null 2>&1; then
+        set +e
+        osv_out=$(bash "$ROOT/core/osv-scan.sh" "${PI_PROFILE:-}" "$ROOT" 2>&1)
+        osv_rc=$?
+        set -e
+        if [ "$osv_rc" -eq 0 ]; then
+          note "osv-scanner $(printf '%s\n' "$osv_out" | head -n 1)"
+        else
+          bad "osv-scanner failed" "$(printf '%s\n' "$osv_out" | tail -n 20)"
+        fi
+      else
+        soft "osv-scanner is not installed" "Optional. The pin is in mise.toml. A work scan never falls back to the online API."
+      fi
     fi
 
     if [ "$repo_only" = 0 ]; then
@@ -293,6 +342,29 @@ case "$cmd" in
       if [ "${PI_PROFILE:-}" = work ] && env | grep -E 'home-inference|api.anthropic.com' >/dev/null 2>&1; then
         soft "work shell mentions a personal model host" "Work uses only the company LiteLLM gateway."
       fi
+      # shellcheck disable=SC1091
+      . "$ROOT/core/ntfy.sh"
+      if ntfy_doctor_line "$p" >/tmp/pi-harness-ntfy.out 2>&1; then
+        note "$(cat /tmp/pi-harness-ntfy.out)"
+      else
+        bad "ntfy policy" "$(cat /tmp/pi-harness-ntfy.out)"
+      fi
+      for tool in gum delta lefthook shfmt glow; do
+        if command -v "$tool" >/dev/null 2>&1; then
+          note "$tool is on PATH"
+        else
+          soft "$tool is not installed" "Optional. mise install includes the pin. The harness still runs without it."
+        fi
+      done
+      if [ -f "$HOME/.pi/profiles/$p/profile.env" ]; then
+        # shellcheck disable=SC1091
+        . "$ROOT/core/profile-env.sh"
+        if profile_env_reject_secrets "$HOME/.pi/profiles/$p/profile.env" && profile_env_reject_secrets "$HOME/.pi/profiles/$p/env.sh"; then
+          note "profile env files have no secret assignments"
+        else
+          bad "profile env files contain a secret assignment" "Remove it. Tokens stay in the keychain."
+        fi
+      fi
     fi
 
     say ""
@@ -336,6 +408,6 @@ case "$cmd" in
     esac
     ;;
   *)
-    die "usage: pi-harness --version | doctor [--security] [--repo] [--fix] [--yes] | status | setup work|home|shed | update [--to vX.Y.Z|main] | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
+    die "usage: pi-harness --version | doctor [--security] [--repo] [--fix] [--yes] | status | setup work|home|shed | activate home|work|shed | notify home|shed AGENT | update [--to vX.Y.Z|main] | uninstall --profile home|work|shed [--yes] | queue add|list | phase install|run | shed up | version"
     ;;
 esac

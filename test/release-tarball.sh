@@ -14,6 +14,9 @@ grep -q 'pi-harness-0.1.0/install.sh' "$TMP/list"
 grep -q 'pi-harness-0.1.0/VERSION' "$TMP/list"
 grep -q 'pi-harness-0.1.0/mise.lock' "$TMP/list"
 grep -q 'pi-harness-0.1.0/.mise/locks/' "$TMP/list"
+grep -q 'pi-harness-0.1.0/lefthook.yml' "$TMP/list"
+grep -q 'pi-harness-0.1.0/renovate.json' "$TMP/list"
+grep -q 'pi-harness-0.1.0/.github/workflows/renovate.yml' "$TMP/list"
 grep -q 'pi-harness-0.1.0.tar.gz' "$TMP/a/SHA256SUMS"
 out=$(bash "$ROOT/bin/pi-harness" --version)
 printf '%s\n' "$out" | grep -qx 'v0.1.0'

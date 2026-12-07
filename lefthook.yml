@@ -1,0 +1,12 @@
+# Local git hooks only. No remote and no network.
+min_version: 2.3.2
+pre-commit:
+  commands:
+    gitleaks:
+      run: command -v gitleaks >/dev/null 2>&1 || exit 0; gitleaks protect --staged --redact --no-banner
+    shellcheck:
+      glob: "*.sh"
+      run: command -v shellcheck >/dev/null 2>&1 || exit 0; shellcheck {staged_files}
+    shfmt:
+      glob: "*.sh"
+      run: command -v shfmt >/dev/null 2>&1 || exit 0; shfmt -d {staged_files}

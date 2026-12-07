@@ -27,6 +27,15 @@ jobs:
           curl -fsSL -o /tmp/just.tgz "https://github.com/casey/just/releases/download/${ver}/just-${ver}-x86_64-unknown-linux-musl.tar.gz"
           echo "${sum}  /tmp/just.tgz" | sha256sum -c -
           sudo tar -xzf /tmp/just.tgz -C /usr/local/bin just
+      - name: install pinned osv-scanner
+        run: |
+          set -euo pipefail
+          . ./versions.env
+          ver="$OSV_SCANNER_VERSION"
+          sum="$OSV_SCANNER_SHA256_LINUX_X64"
+          curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/osv-scanner "https://github.com/google/osv-scanner/releases/download/v${ver}/osv-scanner_linux_amd64"
+          echo "${sum}  /tmp/osv-scanner" | sha256sum -c -
+          sudo install -m 755 /tmp/osv-scanner /usr/local/bin/osv-scanner
       - name: install pinned Pi without lifecycle scripts
         run: npm ci --ignore-scripts
       - name: test

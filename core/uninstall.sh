@@ -317,7 +317,7 @@ uninstall_remove_profile() {
     esac
   fi
   uninstall_say "profile $profile:"
-  for item in agent profile.json sandbox.json env.sh installed.env; do
+  for item in agent profile.json sandbox.json env.sh profile.env ntfy.url installed.env; do
     if [ -e "$dir/$item" ] || [ -L "$dir/$item" ]; then
       uninstall_say "  remove $dir/$item"
       if [ "$DOIT" = 1 ]; then

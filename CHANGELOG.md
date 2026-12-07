@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 - 2026-12-07
+
+Optional tools stay out of the way when they are not installed. New network paths are TLS or Tailscale, and the work profile does not gain a notification channel or an online dependency lookup.
+
+### Added
+
+- `gum` for setup prompts and a hidden API key, with the old prompts when it is absent.
+- `mise` `[env]` via `pi-harness activate`, so a project directory loads the profile without a manual `source`. The env files hold no tokens.
+- `delta` as the diff pager for setup and for `git diff` under the profile env.
+- `lefthook` pre-commit hooks for gitleaks, shellcheck, and shfmt. They run locally.
+- Self-hosted Renovate on `GITHUB_TOKEN`. It only opens updates for the pin files and action SHAs. Majors do not automerge.
+- `osv-scanner` in CI and `doctor --security`. The work profile uses the offline database and does not call the API.
+- ntfy for home and shed only: Tailscale HTTPS, a keychain token, and a content-free body. Doctor fails if work enables it.
+- `just docs` uses glow when it is installed.
+
 ## 0.1.0 - 2026-12-07
 
 The harness decides when a change is done. Trust is enforced on the host, by gates and typed tools the model cannot switch off, not by a promise from the model. Profiles stay separate, installs are pinned and reversible, and a shed may do more than work.

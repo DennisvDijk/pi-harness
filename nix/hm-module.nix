@@ -35,6 +35,13 @@ in {
       pkgs.openssh
       pkgs.just
     ]
+    ++ lib.optional (pkgs ? gum) pkgs.gum
+    ++ lib.optional (pkgs ? delta) pkgs.delta
+    ++ lib.optional (pkgs ? lefthook) pkgs.lefthook
+    ++ lib.optional (pkgs ? shfmt) pkgs.shfmt
+    ++ lib.optional (pkgs ? glow) pkgs.glow
+    ++ lib.optional (pkgs ? ntfy-sh) pkgs.ntfy-sh
+    ++ lib.optional (pkgs ? osv-scanner) pkgs.osv-scanner
     ++ lib.optionals (cfg.sandbox == "srt" || cfg.sandbox == "bwrap") (
       lib.optional pkgs.stdenv.isLinux pkgs.bubblewrap
       ++ lib.optional (pkgs ? socat) pkgs.socat
