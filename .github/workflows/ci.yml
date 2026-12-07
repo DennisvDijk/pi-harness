@@ -31,5 +31,13 @@ jobs:
         run: bash test/prefix-install.sh
       - name: prefix uninstall
         run: bash test/uninstall.sh
+      - name: versions sync
+        run: bash test/versions-sync.sh
+      - name: setup wizard
+        run: bash test/setup-work.sh
+      - name: doctor fix
+        run: bash test/doctor-fix.sh
+      - name: update
+        run: bash test/update.sh
       - name: shellcheck
-        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh test/uninstall.sh evals/run.sh
+        run: shellcheck -S warning core/*.sh bin/pi-harness sandbox/bwrap-run.sh sandbox/work-shed/up.sh install.sh selftest.sh test/security.sh test/prefix-install.sh test/uninstall.sh test/versions-sync.sh test/setup-work.sh test/doctor-fix.sh test/update.sh evals/run.sh

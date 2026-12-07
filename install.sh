@@ -28,6 +28,9 @@ PURGE_SESSIONS=0
 PURGE_SECRETS=0
 RESTORE=0
 NO_DEPS=0
+USE_MISE=0
+export USE_MISE
+INSTALL_USE_MISE=0
 PI_INSTALLED_THIS_RUN=0
 
 while [ $# -gt 0 ]; do
@@ -45,18 +48,20 @@ while [ $# -gt 0 ]; do
     --purge-secrets) PURGE_SECRETS=1 ;;
     --restore) RESTORE=1 ;;
     --no-deps) NO_DEPS=1 ;;
+    --use-mise) USE_MISE=1 ;;
     -h|--help)
       cat <<EOF
-usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local] [--no-deps]
+usage: ./install.sh [--profile home|work|shed] [--sandbox srt|bwrap|container|colima|sbx|openshell] [--prefix ~/.local] [--no-deps] [--use-mise]
        ./install.sh --uninstall --profile home|work|shed [--prefix DIR] [--yes] [--dry-run]
        ./install.sh --uninstall --all [--prefix DIR] [--yes]
        ./install.sh --project DIR
        ./install.sh --workspace DIR
        ./install.sh --dry-run
 Profiles install into ~/.pi/profiles/<profile> so work and personal config never share a directory.
-install.sh installs missing git, jq, Node, Python, srt, ripgrep, gitleaks, semgrep and shellcheck
-into the prefix. --no-deps skips that. Colima and Docker are installed only for --sandbox colima
-when Homebrew is already on the Mac.
+install.sh installs missing git, jq, Node, Python, srt, ripgrep, gitleaks, semgrep and shellcheck.
+When mise is on PATH, or with --use-mise, it runs `mise install` from mise.toml.
+Otherwise it downloads the pinned checksummed binaries. --no-deps skips that.
+Colima and Docker are installed only for --sandbox colima when Homebrew is already on the Mac.
 Uninstall prints a plan and deletes nothing until --yes. Sessions and the keychain item
 pi-work-litellm stay unless you pass --purge-sessions or --purge-secrets.
 EOF
@@ -247,6 +252,10 @@ backup() { # <path> <label>
 
 replace_dir() { # <src> <dst>
   backup "$2" "$(basename "$(dirname "$2")")"
+  if [ -e "$2" ]; then
+    chmod u+w "$(dirname "$2")" 2>/dev/null || true
+    chmod -R u+w "$2" 2>/dev/null || true
+  fi
   run rm -rf "$2"
   run mkdir -p "$(dirname "$2")"
   run cp -R "$1" "$2"
@@ -276,6 +285,10 @@ for kind in agents skills; do
     dst="$AGENT_DIR/$kind/$(basename "$f")"
     backup "$dst" "$kind"
     run mkdir -p "$AGENT_DIR/$kind"
+    if [ -e "$dst" ]; then
+      chmod u+w "$(dirname "$dst")" 2>/dev/null || true
+      chmod -R u+w "$dst" 2>/dev/null || true
+    fi
     run rm -rf "$dst"
     run cp -R "$f" "$dst"
   done
@@ -303,6 +316,10 @@ for f in "$SRC/agent/extensions"/*; do
   [ "$name" = trust ] && continue
   dst="$AGENT_DIR/extensions/$name"
   backup "$dst" extensions
+  if [ -e "$dst" ]; then
+    chmod u+w "$(dirname "$dst")" 2>/dev/null || true
+    chmod -R u+w "$dst" 2>/dev/null || true
+  fi
   run rm -rf "$dst"
   run cp -R "$f" "$dst"
 done
@@ -380,8 +397,13 @@ EOF
     printf 'PI_INSTALLED_BY_US=%s\n' "$pi_flag"
     printf 'PI_VERSION=%q\n' "${PI_VERSION:-}"
     printf 'STATE_DIR=%q\n' "$HOME/.local/state/pi-harness"
+    printf 'CLONE_PATH=%q\n' "$SRC"
+    printf 'INSTALL_PROFILE=%q\n' "$PROFILE"
+    printf 'INSTALL_SANDBOX=%q\n' "${SANDBOX:-srt}"
+    printf 'INSTALL_PREFIX=%q\n' "$prefix_abs"
+    printf 'INSTALL_USE_MISE=%q\n' "${INSTALL_USE_MISE:-0}"
     key=""
-    for key in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH; do
+    for key in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH DEP_MISE; do
       eval "val=\${$key-}"
       if [ -n "$val" ]; then
         printf '%s=%q\n' "$key" "$val"
@@ -403,9 +425,8 @@ say ""
 say "Done ($PROFILE, sandbox ${SANDBOX:-srt}). Next:"
 say "  1. source ~/.pi/profiles/$PROFILE/env.sh"
 if [ "$PROFILE" = work ]; then
-  say "  2. security add-generic-password -s pi-work-litellm -a \"\$USER\" -w"
-  say "  3. edit ~/.pi/profiles/work/agent/models.json and ~/.pi/profiles/work/profile.json (allowedRemoteSubstrings)"
-  say "  4. pi-harness doctor --security"
+  say "  2. pi-harness setup work"
+  say "  3. pi-harness doctor --security"
 else
   say "  2. edit ~/.pi/profiles/$PROFILE/agent/models.json"
   say "  3. pi-harness doctor --security"

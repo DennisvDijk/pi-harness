@@ -59,16 +59,18 @@ nix run .#pi-harness -- doctor --repo
 ```bash
 git clone https://github.com/DennisvDijk/pi-harness.git
 cd pi-harness
-# behind a corporate proxy, export HTTPS_PROXY and NODE_EXTRA_CA_CERTS first
+mise install
 ./install.sh --profile work --sandbox srt --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
-security add-generic-password -s pi-work-litellm -a "$USER" -w
-# ~/.pi/profiles/work/agent/models.json — company LiteLLM host and model id
-# ~/.pi/profiles/work/profile.json — allowedRemoteSubstrings / deniedRemoteSubstrings
+pi-harness setup work
 pi-harness doctor --security
 ```
 
-Nothing else is downloaded by hand. Homebrew is optional; without it the pinned binaries go in `~/.local`. Corporate TLS inspection: copy `profiles/work/proxy.env.example`. `install.sh` and npm honor `HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, and `NODE_USE_SYSTEM_CA`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+`mise install` reads `mise.toml` (the same pins as `versions.env`). herdr is listed there as a lazy tool and is not installed until you run it. Without mise, skip that line: `./install.sh` downloads the pinned, checksummed tools itself. `--use-mise` forces mise; `--no-deps` skips tools. `pi-harness setup work` asks for the LiteLLM URL, model names, and company git host, stores the API key in the keychain item `pi-work-litellm` (never on disk), and can turn on the corporate CA without disabling TLS.
+
+`pi-harness doctor --fix` repairs a missing tool, an old `pi` earlier on `PATH`, a missing `versions.env`, TLS verification, and a shell rc that does not source `env.sh`. It asks first unless you pass `--yes`. `pi-harness update` fast-forwards the clone recorded at install time, re-runs that install, then `doctor --security`. It refuses a dirty tree or a non-fast-forward pull.
+
+Behind a corporate proxy, export `HTTPS_PROXY` and `NODE_EXTRA_CA_CERTS` before `mise install` / `./install.sh`. Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 
 Local VM on the work Mac, only if IT allows Virtualization.framework. This is not Docker Desktop. Homebrew has to be installed already; `install.sh` then installs Colima and Docker and records them for uninstall.
 
