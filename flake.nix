@@ -15,7 +15,10 @@
       homeManagerModules.default = import ./nix/hm-module.nix;
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
-          packages = with pkgs; [ git jq ripgrep nodejs python3 python3Packages.pytest shellcheck bubblewrap openssh ];
+          packages = with pkgs; [
+            git jq ripgrep nodejs python3 python3Packages.pytest
+            shellcheck bubblewrap socat openssh gitleaks semgrep
+          ];
         };
       });
       checks = forAll (pkgs: {

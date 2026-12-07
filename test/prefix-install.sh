@@ -29,7 +29,8 @@ chmod +x "$TMP/old/bin/pi"
 
 export HOME="$TMP/home"
 mkdir -p "$HOME"
-PREFIX="$TMP/prefix"
+# Same layout as a work Mac: prefix is ~/.local, so uninstall is allowed to delete it.
+PREFIX="$HOME/.local"
 NODE_BIN="$(dirname "$(command -v node)")"
 NPM_BIN="$(dirname "$(command -v npm)")"
 export PATH="$TMP/old/bin:$NODE_BIN:$NPM_BIN:/usr/bin:/bin"
@@ -54,8 +55,49 @@ printf '%s\n' "$out"
 printf '%s\n' "$out" | grep -q 'unbound variable' && { echo "installed doctor crashed"; exit 1; }
 [ "$rc" -eq 0 ]
 printf '%s\n' "$out" | grep -q 'matches the pin'
-if ! command -v srt >/dev/null 2>&1; then
-  printf '%s\n' "$out" | grep -q 'srt is not installed'
-  printf '%s\n' "$out" | grep -q 'sandbox-runtime@'
+printf '%s\n' "$out" | grep -q 'srt is on PATH'
+printf '%s\n' "$out" | grep -q 'gitleaks is on PATH'
+printf '%s\n' "$out" | grep -q 'semgrep is on PATH'
+printf '%s\n' "$out" | grep -q 'shellcheck is on PATH'
+printf '%s\n' "$out" | grep -q 'doctor: 0 failed'
+# Tools this install added are recorded. A scanner that was already on PATH is not.
+grep -q '^DEP_SRT=' "$HOME/.pi/harness/installed-by-us.env"
+grep -q '^DEP_GITLEAKS=' "$HOME/.pi/harness/installed-by-us.env"
+grep -q '^DEP_SEMGREP=' "$HOME/.pi/harness/installed-by-us.env"
+# Node 22.23.5 is already new enough, so install.sh must not replace it.
+if grep -q '^DEP_NODE=' "$HOME/.pi/harness/installed-by-us.env"; then
+  echo "node was already new enough and should not be recorded"
+  exit 1
 fi
+test -x "$PREFIX/bin/gitleaks"
+test -x "$PREFIX/bin/srt"
+test -x "$PREFIX/bin/semgrep"
+# The binaries have to actually run, not only sit on PATH.
+gitleaks version | grep -q '8.30.1'
+semgrep --version | grep -q '1.188.0'
+jq --version | grep -q '1.8.2'
+shellcheck --version | grep -q '0.11.0'
+test -x /usr/bin/jq
+test -x /usr/bin/shellcheck
+# A file the user dropped in the prefix must survive uninstall.
+printf '%s\n' keep >"$PREFIX/bin/keep-user-tool"
+chmod +x "$PREFIX/bin/keep-user-tool"
+(
+  cd /tmp
+  env -u HARNESS_SHARE -u HARNESS_CORE_DIR -u PI_HARNESS_NIX -u PI_PROFILE \
+    HOME="$HOME" PATH="$PATH" \
+    "$PREFIX/bin/pi-harness" uninstall --profile work --prefix "$PREFIX" --yes --purge-sessions
+)
+test ! -e "$PREFIX/bin/gitleaks"
+test ! -e "$PREFIX/bin/srt"
+test ! -e "$PREFIX/bin/semgrep"
+test ! -e "$PREFIX/bin/jq"
+test ! -e "$PREFIX/bin/shellcheck"
+test ! -e "$PREFIX/opt/semgrep"
+test ! -e "$PREFIX/lib/node_modules/@anthropic-ai/sandbox-runtime"
+test -x "$PREFIX/bin/keep-user-tool"
+# System copies that were already there stay, even if install.sh also put a newer one in the prefix.
+test -x /usr/bin/jq
+test -x /usr/bin/shellcheck
+command -v node >/dev/null
 echo "prefix install doctor: ok"

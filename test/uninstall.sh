@@ -73,9 +73,11 @@ printf '%s\n' 'KEEP-NOTES' >"$HOME/.pi/profiles/work/notes.txt"
 printf '%s\n' 'KEEP-REPO' >"$HOME/src/demo/.pi/trust.json"
 printf '%s\n' 'KEEP-DOC' >"$HOME/Documents/note"
 
-bash "$ROOT/install.sh" --profile work --sandbox srt --prefix "$prefix"
+bash "$ROOT/install.sh" --profile work --sandbox srt --prefix "$prefix" --no-deps
+test ! -e "$prefix/bin/gitleaks"
+test ! -e "$prefix/bin/semgrep"
 export PATH="$prefix/bin:$PATH"
-bash "$ROOT/install.sh" --profile home --sandbox srt --prefix "$prefix"
+bash "$ROOT/install.sh" --profile home --sandbox srt --prefix "$prefix" --no-deps
 grep -q '^PI_INSTALLED_BY_US=1$' "$HOME/.pi/harness/installed-by-us.env"
 mkdir -p "$HOME/.pi/profiles/work/sessions" "$HOME/.pi/profiles/home/sessions" \
   "$HOME/.local/state/pi-harness/work" "$HOME/.local/state/pi-harness/home"

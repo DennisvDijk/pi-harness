@@ -15,22 +15,34 @@ Remotes: github.com and gitlab.com are denied until you replace `deniedRemoteSub
 ## Few commands
 
 ```bash
+git clone https://github.com/DennisvDijk/pi-harness.git
+cd pi-harness
+# If the company proxy rewrites TLS, export HTTPS_PROXY and NODE_EXTRA_CA_CERTS first.
 ./install.sh --profile work --sandbox srt --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
-# edit ~/.pi/profiles/work/agent/models.json — company host only
+security add-generic-password -s pi-work-litellm -a "$USER" -w
+```
+
+Then edit two files and run doctor:
+
+- `~/.pi/profiles/work/agent/models.json`: replace `REPLACE-litellm.example.internal` and `REPLACE-company-deployment` with the company host and model id.
+- `~/.pi/profiles/work/profile.json`: set `allowedRemoteSubstrings` to the company git host and remove that host from `deniedRemoteSubstrings`.
+
+```bash
 pi-harness doctor --security
 ```
 
-That is the supported default. It needs no admin and no Docker.
+That is the supported default. It needs no admin and no Docker. `install.sh` installs Pi, srt, ripgrep, gitleaks, semgrep, and shellcheck into `~/.local` when they are missing or older than the pins in `versions.env`, and a user-space Node or Python when the system one is missing or too old. git and jq are installed the same way when they are missing (Homebrew on macOS, otherwise a pinned jq binary; git still needs the Xcode command line tools or Homebrew). A tool that is already new enough is left alone, and uninstall removes only what this install recorded.
 
 ## Local shed, still on this Mac
 
 ```bash
-brew install colima docker
 ./install.sh --profile work --sandbox colima --prefix ~/.local
 source ~/.pi/profiles/work/env.sh
 pi-harness shed up
 ```
+
+Colima and Docker are installed only for this sandbox, and only when Homebrew is already on the Mac. Without Homebrew, install.sh prints `brew install colima docker` and does not try to fetch them.
 
 LaunchAgent: `sandbox/work-shed/dev.dennis.pi-harness.shed.plist`. It starts when the graphical session starts.
 

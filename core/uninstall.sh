@@ -32,7 +32,7 @@ uninstall_meta() {
   [ -n "$line" ] || return 1
   val=${line#*=}
   case "$val" in
-    [A-Za-z0-9./_~-]*) ;;
+    [A-Za-z0-9./_~:+@-]*) ;;
     \'*) ;;
     \$\'*) ;;
     *) uninstall_die "refusing to read $key from $file" ;;
@@ -149,7 +149,7 @@ uninstall_prefix_target_ok() {
       preal=$p
     fi
     case "$treal" in
-      "$preal/bin/pi-harness"|"$preal/bin/pi"|"$preal/lib/node_modules/@earendil-works/pi-coding-agent"|"$preal/lib/node_modules/@earendil-works/pi-coding-agent/"*|"$preal/lib/node_modules/.bin/pi")
+      "$preal/bin/pi-harness"|"$preal/bin/pi"|"$preal/bin/srt"|"$preal/bin/gitleaks"|"$preal/bin/semgrep"|"$preal/bin/shellcheck"|"$preal/bin/jq"|"$preal/bin/rg"|"$preal/bin/node"|"$preal/bin/npm"|"$preal/bin/npx"|"$preal/bin/python3"|"$preal/bin/python"|"$preal/lib/node_modules/@earendil-works/pi-coding-agent"|"$preal/lib/node_modules/@earendil-works/pi-coding-agent/"*|"$preal/lib/node_modules/.bin/pi"|"$preal/lib/node_modules/@anthropic-ai/sandbox-runtime"|"$preal/lib/node_modules/@anthropic-ai/sandbox-runtime/"*|"$preal/lib/node_modules/.bin/srt"|"$preal/opt/"*)
         IFS=$oldifs
         return 0
         ;;
@@ -461,6 +461,91 @@ uninstall_restore_harness() {
   done <"$manifest"
 }
 
+uninstall_remove_tree_links() {
+  local tree="$1" p link dest oldifs
+  oldifs=$IFS
+  IFS='
+'
+  for p in $PREFIXES; do
+    [ -n "$p" ] || continue
+    [ -d "$p/bin" ] || continue
+    for link in "$p/bin"/*; do
+      [ -L "$link" ] || continue
+      dest=$(readlink "$link" || true)
+      case "$dest" in
+        "$tree"|"$tree"/*)
+          uninstall_say "  remove $link"
+          if [ "$DOIT" = 1 ]; then rm -f "$link"; fi
+          ;;
+      esac
+    done
+  done
+  IFS=$oldifs
+}
+
+uninstall_remove_one_dep() {
+  local val="$1" kind path formula p
+  [ -n "$val" ] || return 0
+  kind=${val%%:*}
+  path=${val#*:}
+  case "$kind" in
+    npm)
+      p=$PI_PREFIX
+      [ -n "$p" ] || return 0
+      uninstall_add_prefix "$p"
+      uninstall_say "  remove srt ($path) from $p"
+      [ "$DOIT" = 1 ] || return 0
+      if command -v npm >/dev/null 2>&1; then
+        npm uninstall -g --prefix "$p" --ignore-scripts "$path" >/dev/null 2>&1 \
+          || uninstall_say "    note: npm uninstall of $path did not succeed; removing leftover files"
+      fi
+      if [ -e "$p/lib/node_modules/@anthropic-ai/sandbox-runtime" ]; then
+        uninstall_rm_prefix "$p/lib/node_modules/@anthropic-ai/sandbox-runtime"
+      fi
+      rmdir "$p/lib/node_modules/@anthropic-ai" 2>/dev/null || true
+      if [ -L "$p/bin/srt" ] || { [ -f "$p/bin/srt" ] && grep -q 'sandbox-runtime' "$p/bin/srt" 2>/dev/null; }; then
+        uninstall_rm_prefix "$p/bin/srt"
+      fi
+      if [ -L "$p/lib/node_modules/.bin/srt" ]; then
+        rm -f "$p/lib/node_modules/.bin/srt"
+      fi
+      ;;
+    brew)
+      formula=$path
+      uninstall_say "  remove Homebrew formula $formula"
+      [ "$DOIT" = 1 ] || return 0
+      if command -v brew >/dev/null 2>&1; then
+        brew uninstall --ignore-dependencies "$formula" >/dev/null 2>&1 \
+          || uninstall_say "    note: brew uninstall $formula did not succeed"
+      fi
+      ;;
+    bin)
+      uninstall_say "  remove $path"
+      [ "$DOIT" = 1 ] || return 0
+      uninstall_rm_prefix "$path"
+      ;;
+    tree)
+      uninstall_say "  remove $path"
+      uninstall_remove_tree_links "$path"
+      [ "$DOIT" = 1 ] || return 0
+      uninstall_rm_prefix "$path"
+      ;;
+    *)
+      uninstall_say "  skip unknown install record: $val"
+      ;;
+  esac
+}
+
+uninstall_remove_deps() {
+  local val
+  [ "$REMOVE_SHARED" = 1 ] || return 0
+  uninstall_say "tools install.sh recorded:"
+  for val in "$DEP_SRT" "$DEP_GITLEAKS" "$DEP_SEMGREP" "$DEP_SHELLCHECK" "$DEP_JQ" "$DEP_RG" "$DEP_NODE" "$DEP_PYTHON" "$DEP_GIT" "$DEP_BWRAP" "$DEP_SOCAT" "$DEP_DOCKER" "$DEP_COLIMA" "$DEP_SBX" "$DEP_SSH"; do
+    [ -n "$val" ] || continue
+    uninstall_remove_one_dep "$val"
+  done
+}
+
 uninstall_keychain() {
   local want=0
   if [ "$ALL" = 1 ]; then
@@ -512,6 +597,21 @@ uninstall_main() {
   KEEP_REASON="not-installed"
   PI_BY_US=0
   PI_PREFIX=""
+  DEP_SRT=""
+  DEP_GITLEAKS=""
+  DEP_SEMGREP=""
+  DEP_SHELLCHECK=""
+  DEP_JQ=""
+  DEP_RG=""
+  DEP_NODE=""
+  DEP_PYTHON=""
+  DEP_GIT=""
+  DEP_BWRAP=""
+  DEP_SOCAT=""
+  DEP_DOCKER=""
+  DEP_COLIMA=""
+  DEP_SBX=""
+  DEP_SSH=""
   PREFIXES=""
   CHOSEN_BACKUP=""
   HOME_PHYS=""
@@ -588,6 +688,10 @@ uninstall_main() {
     if grep -q '^PI_INSTALLED_BY_US=1$' "$HOME/.pi/harness/installed-by-us.env" 2>/dev/null; then
       PI_BY_US=1
     fi
+    for p in DEP_SRT DEP_GITLEAKS DEP_SEMGREP DEP_SHELLCHECK DEP_JQ DEP_RG DEP_NODE DEP_PYTHON DEP_GIT DEP_BWRAP DEP_SOCAT DEP_DOCKER DEP_COLIMA DEP_SBX DEP_SSH; do
+      got=$(uninstall_meta "$HOME/.pi/harness/installed-by-us.env" "$p" || true)
+      [ -n "$got" ] && eval "$p=\$got"
+    done
   fi
 
   for p in home work shed; do
@@ -642,6 +746,7 @@ uninstall_main() {
     fi
     uninstall_remove_wrappers
     uninstall_remove_pi
+    uninstall_remove_deps
     uninstall_restore_harness
   else
     if [ "$KEEP_REASON" = other-profile ]; then
